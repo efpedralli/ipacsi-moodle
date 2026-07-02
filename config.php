@@ -8,8 +8,8 @@ $CFG->dbtype    = 'mysqli';
 $CFG->dblibrary = 'native';
 $CFG->dbhost    = 'localhost';
 $CFG->dbname    = 'ipacsi_moodle';
-$CFG->dbuser    = 'ipacsi_moodle';
-$CFG->dbpass    = 'ktyUd(Fg_y/h:-(1';
+$CFG->dbuser    = 'root';
+$CFG->dbpass    = '';
 $CFG->prefix    = 'mdl_';
 $CFG->dboptions = array (
   'dbpersist' => 0,
@@ -18,8 +18,8 @@ $CFG->dboptions = array (
   'dbcollation' => 'utf8mb4_bin',
 );
 
-$CFG->wwwroot   = 'https://moodle.ipacsi.com.br';
-$CFG->dataroot  = '/home/ipacsi/web/moodle.ipacsi.com.br/private/moodledata';
+$CFG->wwwroot   = 'http://localhost/ipacsi/moodle';
+$CFG->dataroot  = 'C:\\wamp64\\www\\ipacsi\\moodledata';
 $CFG->admin     = 'admin';
 
 $CFG->directorypermissions = 02777;

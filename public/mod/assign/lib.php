@@ -38,7 +38,17 @@ function assign_add_instance(stdClass $data, ?mod_assign_mod_form $form = null) 
     require_once($CFG->dirroot . '/mod/assign/locallib.php');
 
     $assignment = new assign(context_module::instance($data->coursemodule), null, null);
-    return $assignment->add_instance($data, true);
+    $assignid = $assignment->add_instance($data, true);
+
+if (file_exists($CFG->dirroot . '/local/ipacsi/lib.php')) {
+    require_once($CFG->dirroot . '/local/ipacsi/lib.php');
+
+    if (function_exists('local_ipacsi_save_assign_rule_from_form')) {
+        local_ipacsi_save_assign_rule_from_form($data, $assignid);
+    }
+}
+
+return $assignid;
 }
 
 /**
@@ -238,7 +248,18 @@ function assign_update_instance(stdClass $data, $form) {
     require_once($CFG->dirroot . '/mod/assign/locallib.php');
     $context = context_module::instance($data->coursemodule);
     $assignment = new assign($context, null, null);
-    return $assignment->update_instance($data);
+    $result = $assignment->update_instance($data);
+
+if (file_exists($CFG->dirroot . '/local/ipacsi/lib.php')) {
+    require_once($CFG->dirroot . '/local/ipacsi/lib.php');
+
+    if (function_exists('local_ipacsi_save_assign_rule_from_form')) {
+        error_log('IPACSI DEBUG: ' . print_r($data, true));
+        local_ipacsi_save_assign_rule_from_form($data, $data->instance);
+    }
+}
+
+return $result;
 }
 
 /**

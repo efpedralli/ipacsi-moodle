@@ -271,6 +271,14 @@ class mod_assign_mod_form extends moodleform_mod {
             $mform->disabledIf('gradepenalty', 'recalculatepenalty', 'eq', '');
         }
 
+        if (file_exists($CFG->dirroot . '/local/ipacsi/lib.php')) {
+            require_once($CFG->dirroot . '/local/ipacsi/lib.php');
+        
+            if (function_exists('local_ipacsi_extend_assign_mod_form')) {
+                local_ipacsi_extend_assign_mod_form($mform, $COURSE->id, $this->current->id ?? 0);
+               }
+        }
+
         $this->standard_coursemodule_elements();
         $this->apply_admin_defaults();
 

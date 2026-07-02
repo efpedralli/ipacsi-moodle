@@ -6916,7 +6916,7 @@ class assign {
      * @return void
      */
     protected function notify_graders(stdClass $submission) {
-        global $DB, $USER;
+        global $CFG, $DB, $USER;
 
         $instance = $this->get_instance();
 
@@ -6933,7 +6933,17 @@ class assign {
             $user = $USER;
         }
 
-        if ($notifyusers = $this->get_notifiable_users($user->id)) {
+        $notifyusers = $this->get_notifiable_users($user->id);
+
+        if (file_exists($CFG->dirroot . '/local/ipacsi/lib.php')) {
+            require_once($CFG->dirroot . '/local/ipacsi/lib.php');
+
+            if (function_exists('local_ipacsi_get_assign_notification_recipients')) {
+                $notifyusers = local_ipacsi_get_assign_notification_recipients($this, $submission, $notifyusers);
+            }
+        }
+
+        if ($notifyusers) {
             foreach ($notifyusers as $notifyuser) {
                 $this->send_notification($user,
                                          $notifyuser,
