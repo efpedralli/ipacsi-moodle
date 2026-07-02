@@ -1,0 +1,21 @@
+# Local Moodle configuration (contains database credentials)
+/config.php
+
+# Dependencies (install with composer/npm after clone)
+/node_modules/
+/vendor/
+/public/node_modules/
+/public/vendor/
+
+# Build cache
+/.grunt/
+
+# OS and IDE
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# Logs and local env
+*.log
+.env

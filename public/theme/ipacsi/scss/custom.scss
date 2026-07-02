@@ -1,0 +1,217 @@
+//
+// Ipacsi — custom styles (child of Boost)
+//
+// This file is compiled with the rest of the theme. You can use plain CSS
+// or SCSS (variables from Bootstrap/Boost are available where imported).
+//
+// After changes: purge caches (Site administration → Development → Purge all caches)
+// or enable theme designer mode while developing.
+//
+
+$ipacsi-brand-blue: #5C90C0;
+$ipacsi-btn-color: #296885;
+$ipacsi-btn-hover: #225a72;
+$ipacsi-font-size-base: 0.9375rem;
+$ipacsi-btn-padding-y: 0.375rem;
+$ipacsi-btn-padding-x: 0.75rem;
+
+// Shared styles for Moodle action dropdowns (select_menu, comboboxsearch, tertiary nav).
+// Boost/Moodle use p-0 / padding:0 on these toggles — fixes cramped text site-wide.
+@mixin ipacsi-action-dropdown-toggle {
+    font-size: $ipacsi-font-size-base !important;
+    font-weight: 400 !important;
+    padding: $ipacsi-btn-padding-y $ipacsi-btn-padding-x !important;
+    color: #fff !important;
+    background-color: $ipacsi-btn-color !important;
+    border: none;
+    gap: 0.35rem;
+    align-items: center;
+
+    &::after {
+        margin-left: 0.35rem;
+        flex-shrink: 0;
+        border-top-color: #fff;
+    }
+
+    &:hover,
+    &:focus,
+    &:active,
+    &.show {
+        background-color: $ipacsi-btn-hover !important;
+        color: #fff !important;
+        box-shadow: none;
+    }
+
+    .pe-3 {
+        padding-right: 0.5rem !important;
+    }
+
+    .fw-bold,
+    [data-selected-option] {
+        font-size: inherit;
+        font-weight: 400 !important;
+    }
+
+    .small {
+        color: rgba(255, 255, 255, 0.9);
+    }
+}
+
+.select-menu > .btn.dropdown-toggle,
+.comboboxsearch > .btn.dropdown-toggle,
+.tertiary-navigation .tertiary-navigation-selector .dropdown-toggle {
+    @include ipacsi-action-dropdown-toggle;
+}
+
+.navbar {
+    background-color: $ipacsi-brand-blue !important;
+
+    .logo {
+        max-height: 2.5rem;
+        width: auto;
+        object-fit: contain;
+    }
+}
+
+.login-container {
+    background-color: $ipacsi-brand-blue;
+    color: #fff;
+
+    label,
+    .col-form-label,
+    legend,
+    h1, h2, h3, h4, h5, h6,
+    p,
+    .generalbox {
+        color: #fff;
+    }
+
+    a:not(.btn) {
+        color: #fff;
+        text-decoration: underline;
+    }
+
+    .form-defaultinfo,
+    .form-label .form-shortname,
+    .formsettingheading {
+        color: rgba(255, 255, 255, 0.85);
+    }
+
+    hr {
+        border-color: rgba(255, 255, 255, 0.35);
+    }
+}
+
+input[type=text], input[type=password], textarea{
+    width: 100%
+}
+
+// Link-style buttons (e.g. "Ações em lote" on course page).
+.btn.text-primary {
+    background-color: transparent !important;
+    color: $ipacsi-brand-blue !important;
+    border: none;
+    box-shadow: none;
+
+    &:hover,
+    &:focus,
+    &:active {
+        background-color: transparent !important;
+        color: $ipacsi-btn-color !important;
+        box-shadow: none;
+    }
+
+    .icon,
+    img.icon {
+        filter: none;
+    }
+}
+
+// Bulk edit toolbar (sticky footer when selecting activities).
+.sticky-footer-content.bulkactions .btn,
+[data-for="bulkedittools"] .btn {
+    background-color: transparent !important;
+    color: $ipacsi-brand-blue !important;
+    border: none;
+    box-shadow: none;
+
+    &:hover,
+    &:focus,
+    &:active {
+        background-color: rgba(41, 104, 133, 0.08) !important;
+        color: $ipacsi-btn-color !important;
+        box-shadow: none;
+    }
+
+    .icon,
+    img.icon {
+        filter: none;
+    }
+}
+
+// Solid action buttons — exclude link/icon utility buttons (see filter-group below).
+.btn-primary,
+.btn-secondary,
+.btn-success,
+.btn:not(.btn-link):not(.text-reset):not(.text-primary):not(.btn-light):not(.btn-outline-secondary):not(.btn-outline-primary):not(.dropdown-item) {
+    -webkit-user-select: none;
+    -ms-user-select: none;
+    background-color: $ipacsi-btn-color;
+    color: #fff;
+    border: none;
+
+    &:hover,
+    &:focus,
+    &:active,
+    &.active,
+    &.show {
+        background-color: $ipacsi-btn-hover;
+        color: #fff;
+        border: none;
+        box-shadow: none;
+    }
+}
+
+// Participants filter: "Inserir condição" and row close (X) use btn-link/text-reset.
+.filter-group {
+    .btn.btn-link.text-reset[data-filteraction="add"],
+    .btn.text-reset[data-filteraction="remove"] {
+        background-color: $ipacsi-btn-color;
+        color: #fff !important;
+        border: none;
+        padding: 0.375rem 0.75rem;
+
+        &:hover,
+        &:focus,
+        &:active {
+            background-color: $ipacsi-btn-hover;
+            color: #fff !important;
+            box-shadow: none;
+        }
+
+        span {
+            color: #fff;
+        }
+
+        .icon,
+        img.icon {
+            filter: brightness(0) invert(1);
+        }
+    }
+
+    [data-filteraction="remove"] {
+        padding: 0.375rem 0.5rem;
+    }
+}
+
+#page-wrapper{
+    background-color: #E7EEF6
+}
+
+a{
+    color: #5C90C0
+}
+
+.moremenu .nav-link.active {
+    border-bottom-color: $ipacsi-btn-color !important;
+}
