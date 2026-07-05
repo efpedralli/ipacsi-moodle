@@ -145,5 +145,11 @@ function xmldb_local_ipacsi_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2026070401, 'local', 'ipacsi');
     }
 
+    if ($oldversion < 2026070500) {
+        require_once($CFG->dirroot . '/local/ipacsi/lib.php');
+        local_ipacsi_apply_multipage_course_layout();
+        upgrade_plugin_savepoint(true, 2026070500, 'local', 'ipacsi');
+    }
+
     return true;
 }

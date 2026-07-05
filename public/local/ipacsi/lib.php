@@ -412,3 +412,60 @@ function local_ipacsi_get_active_users_by_ids(array $userids): array {
 
     return $users ?: [];
 }
+
+/**
+ * Apply multipage course layout site-wide for formats that support it.
+ *
+ * Sets the default for new courses and updates existing topics/weeks courses.
+ *
+ * @return int Number of existing courses updated.
+ */
+function local_ipacsi_apply_multipage_course_layout(): int {
+    global $DB;
+
+    set_config('coursedisplay', COURSE_DISPLAY_MULTIPAGE, 'moodlecourse');
+
+    $formats = ['topics', 'weeks'];
+    [$insql, $params] = $DB->get_in_or_equal($formats, SQL_PARAMS_NAMED, 'fmt');
+    $params['siteid'] = SITEID;
+
+    $courses = $DB->get_records_select(
+        'course',
+        "id <> :siteid AND format $insql",
+        $params,
+        '',
+        'id, format'
+    );
+
+    $updated = 0;
+    foreach ($courses as $course) {
+        $record = $DB->get_record('course_format_options', [
+            'courseid' => $course->id,
+            'format' => $course->format,
+            'sectionid' => 0,
+            'name' => 'coursedisplay',
+        ]);
+
+        if ($record) {
+            if ((int) $record->value === COURSE_DISPLAY_MULTIPAGE) {
+                continue;
+            }
+            $DB->set_field('course_format_options', 'value', (string) COURSE_DISPLAY_MULTIPAGE, ['id' => $record->id]);
+        } else {
+            $DB->insert_record('course_format_options', (object) [
+                'courseid' => $course->id,
+                'format' => $course->format,
+                'sectionid' => 0,
+                'name' => 'coursedisplay',
+                'value' => (string) COURSE_DISPLAY_MULTIPAGE,
+            ]);
+        }
+        $updated++;
+    }
+
+    if ($updated > 0) {
+        course_modinfo::clear_instance_cache();
+    }
+
+    return $updated;
+}
