@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<XMLDB PATH="local/ipacsi/db" VERSION="2026070200" COMMENT="IPACSI local plugin tables">
+<XMLDB PATH="local/ipacsi/db" VERSION="2026070401" COMMENT="IPACSI local plugin tables">
   <TABLES>
     <TABLE NAME="local_ipacsi_orientation" COMMENT="Student to teacher orientation links">
       <FIELDS>
@@ -26,6 +26,7 @@
         <FIELD NAME="assignid" TYPE="int" LENGTH="10" NOTNULL="true"/>
         <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true"/>
         <FIELD NAME="recipientmode" TYPE="char" LENGTH="30" NOTNULL="true" DEFAULT="all_teachers"/>
+        <FIELD NAME="submissionmode" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="individual"/>
         <FIELD NAME="createdby" TYPE="int" LENGTH="10" NOTNULL="true"/>
         <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true"/>
         <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true"/>
@@ -50,6 +51,41 @@
       </KEYS>
       <INDEXES>
         <INDEX NAME="rule_teacher_unique" UNIQUE="true" FIELDS="ruleid, teacherid"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_ipacsi_team_submission" COMMENT="IPACSI team submission records">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="assignid" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="submissionid" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="submittedby" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="assignid" UNIQUE="false" FIELDS="assignid"/>
+        <INDEX NAME="submissionid" UNIQUE="false" FIELDS="submissionid"/>
+        <INDEX NAME="submittedby" UNIQUE="false" FIELDS="submittedby"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_ipacsi_team_members" COMMENT="Members of an IPACSI team submission">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="teamsubmissionid" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="teamsubmissionid" UNIQUE="false" FIELDS="teamsubmissionid"/>
+        <INDEX NAME="userid" UNIQUE="false" FIELDS="userid"/>
+        <INDEX NAME="teamsubmissionid_userid_unique" UNIQUE="true" FIELDS="teamsubmissionid, userid"/>
       </INDEXES>
     </TABLE>
   </TABLES>

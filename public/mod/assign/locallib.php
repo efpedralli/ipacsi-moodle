@@ -1733,6 +1733,7 @@ class assign {
      * @return void
      */
     public function add_all_plugin_settings(MoodleQuickForm $mform) {
+
         $mform->addElement('header', 'submissiontypes', get_string('submissiontypes', 'assign'));
 
         $submissionpluginsenabled = array();
@@ -1745,6 +1746,9 @@ class assign {
         $mform->addElement('header', 'feedbacktypes', get_string('feedbacktypes', 'assign'));
         $feedbackpluginsenabled = array();
         $group = $mform->addGroup(array(), 'feedbackplugins', get_string('feedbacktypes', 'assign'), array(' '), false);
+        
+        
+        
         foreach ($this->feedbackplugins as $plugin) {
             $this->add_plugin_settings($plugin, $mform, $feedbackpluginsenabled);
         }
@@ -4165,6 +4169,14 @@ class assign {
                                                                      $usergroups,
                                                                      $instance->timelimit);
             $o .= $this->get_renderer()->render($submissionstatus);
+
+            if (file_exists($CFG->dirroot . '/local/ipacsi/lib.php')) {
+                require_once($CFG->dirroot . '/local/ipacsi/lib.php');
+
+                if (function_exists('local_ipacsi_render_team_submission_info')) {
+                    $o .= local_ipacsi_render_team_submission_info($this, $userid);
+                }
+            }
         }
 
         if ($grade) {
@@ -4360,6 +4372,14 @@ class assign {
                                                              $usergroups,
                                                              $instance->timelimit);
             $o .= $this->get_renderer()->render($submissionstatus);
+
+            if (file_exists($CFG->dirroot . '/local/ipacsi/lib.php')) {
+                require_once($CFG->dirroot . '/local/ipacsi/lib.php');
+
+                if (function_exists('local_ipacsi_render_team_submission_info')) {
+                    $o .= local_ipacsi_render_team_submission_info($this, $userid);
+                }
+            }
         }
 
         if ($grade) {
@@ -7870,6 +7890,15 @@ class assign {
             $this->notify_graders($submission);
             \mod_assign\event\assessable_submitted::create_from_submission($this, $submission, true)->trigger();
         }
+
+        if (file_exists($CFG->dirroot . '/local/ipacsi/lib.php')) {
+            require_once($CFG->dirroot . '/local/ipacsi/lib.php');
+
+            if (function_exists('local_ipacsi_save_team_submission')) {
+                local_ipacsi_save_team_submission($this, $submission, $userid);
+            }
+        }
+
         return true;
     }
 

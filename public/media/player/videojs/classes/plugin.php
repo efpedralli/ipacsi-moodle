@@ -202,7 +202,7 @@ class media_videojs_plugin extends core_media_player_native {
             // Create <video> or <audio> tag with necessary attributes and all sources.
             // We don't want fallback to another player because list_supported_urls() is already smart.
             // Otherwise we could end up with nested <audio> or <video> tags. Fallback to link only.
-            $attributes += ['preload' => 'auto', 'controls' => 'true', 'title' => $title];
+            $attributes += ['preload' => 'none', 'controls' => 'true', 'title' => $title];
             $text = html_writer::tag($isaudio ? 'audio' : 'video', $sources . self::LINKPLACEHOLDER, $attributes);
         }
 

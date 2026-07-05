@@ -41,7 +41,7 @@ class mod_assign_submission_form extends moodleform {
      * Define this form - called by the parent constructor
      */
     public function definition() {
-        global $USER;
+        global $USER, $CFG;
         $mform = $this->_form;
         list($assign, $data) = $this->_customdata;
         $instance = $assign->get_instance();
@@ -56,6 +56,15 @@ class mod_assign_submission_form extends moodleform {
         }
 
         $assign->add_submission_form_elements($mform, $data);
+
+        if (file_exists($CFG->dirroot . '/local/ipacsi/lib.php')) {
+            require_once($CFG->dirroot . '/local/ipacsi/lib.php');
+
+            if (function_exists('local_ipacsi_extend_assign_submission_form')) {
+                local_ipacsi_extend_assign_submission_form($mform, $assign, $data->userid);
+            }
+        }
+
         $this->add_action_buttons(true, get_string('savechanges', 'assign'));
         if ($data) {
             $this->set_data($data);

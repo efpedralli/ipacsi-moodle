@@ -26,6 +26,7 @@ function local_ipacsi_extend_assign_mod_form($mform, $courseid, $assignid = 0) {
     }
 
     $currentmode = 'all_teachers';
+    $currentsubmissionmode = 'individual';
     $selectedteachers = [];
 
     if ($assignid) {
@@ -33,6 +34,7 @@ function local_ipacsi_extend_assign_mod_form($mform, $courseid, $assignid = 0) {
 
         if ($rule) {
             $currentmode = $rule->recipientmode;
+            $currentsubmissionmode = $rule->submissionmode ?? 'individual';
 
             $selectedteachers = $DB->get_fieldset_select(
                 'local_ipacsi_assign_recips',
@@ -42,6 +44,15 @@ function local_ipacsi_extend_assign_mod_form($mform, $courseid, $assignid = 0) {
             );
         }
     }
+
+    $submissionmodes = [
+        'individual' => 'Entrega individual',
+        'group' => 'Entrega em grupo',
+    ];
+
+    $mform->addElement('select', 'ipacsi_submissionmode', 'Tipo de entrega IPACSI', $submissionmodes);
+    $mform->setType('ipacsi_submissionmode', PARAM_ALPHAEXT);
+    $mform->setDefault('ipacsi_submissionmode', $currentsubmissionmode);
 
     $mform->addElement('select', 'ipacsi_recipientmode', 'Quem recebe e-mail?', $modes);
     $mform->setType('ipacsi_recipientmode', PARAM_ALPHAEXT);
@@ -56,6 +67,205 @@ function local_ipacsi_extend_assign_mod_form($mform, $courseid, $assignid = 0) {
     $mform->hideIf('ipacsi_manualteachers', 'ipacsi_recipientmode', 'neq', 'manual');
 }
 
+/**
+ * Extend the assignment submission form with IPACSI team fields when configured.
+ *
+ * @param MoodleQuickForm $mform Form instance.
+ * @param assign $assign Assignment instance.
+ * @param int $userid Submitting student id.
+ */
+function local_ipacsi_extend_assign_submission_form($mform, assign $assign, int $userid): void {
+    global $DB;
+
+    $assignid = (int)$assign->get_instance()->id;
+    $rule = $DB->get_record('local_ipacsi_assign_rules', ['assignid' => $assignid]);
+
+    if (!$rule || ($rule->submissionmode ?? 'individual') !== 'group') {
+        return;
+    }
+
+    $students = [];
+    $context = $assign->get_context();
+    $users = get_enrolled_users($context, 'mod/assign:submit', 0, 'u.id, u.firstname, u.lastname, u.email');
+
+    foreach ($users as $user) {
+        if ((int)$user->id === (int)$userid) {
+            continue;
+        }
+        $students[(int)$user->id] = fullname($user) . ' (' . $user->email . ')';
+    }
+
+    $mform->addElement('header', 'ipacsi_team', 'Grupo IPACSI');
+    $mform->addElement('autocomplete', 'ipacsi_teammembers', 'Participantes do grupo', $students, [
+        'multiple' => true,
+        'noselectionstring' => 'Digite para buscar alunos',
+    ]);
+    $mform->setType('ipacsi_teammembers', PARAM_RAW);
+}
+
+/**
+ * Persist IPACSI team members for a group-mode assignment submission.
+ *
+ * @param assign $assign Assignment instance.
+ * @param stdClass $submission Saved assign_submission record.
+ * @param int $userid Submitting student id.
+ */
+function local_ipacsi_save_team_submission(assign $assign, stdClass $submission, int $userid): void {
+    global $DB;
+
+    $assignid = (int)$assign->get_instance()->id;
+    $rule = $DB->get_record('local_ipacsi_assign_rules', ['assignid' => $assignid]);
+
+    if (!$rule || ($rule->submissionmode ?? 'individual') !== 'group') {
+        return;
+    }
+
+    if (empty($submission->id)) {
+        return;
+    }
+
+    $memberids = optional_param_array('ipacsi_teammembers', [], PARAM_INT);
+    $memberids[] = $userid;
+    $memberids = array_values(array_unique(array_filter(array_map('intval', $memberids))));
+
+    $context = $assign->get_context();
+    $validmembers = [];
+    foreach ($memberids as $memberid) {
+        if ($memberid <= 0) {
+            continue;
+        }
+        if (is_enrolled($context, $memberid) && has_capability('mod/assign:submit', $context, $memberid)) {
+            $validmembers[] = $memberid;
+        }
+    }
+    $validmembers = array_values(array_unique($validmembers));
+
+    if (empty($validmembers)) {
+        return;
+    }
+
+    $now = time();
+    $submissionid = (int)$submission->id;
+
+    $transaction = $DB->start_delegated_transaction();
+
+    try {
+        $teamsubmission = $DB->get_record('local_ipacsi_team_submission', ['submissionid' => $submissionid]);
+
+        if ($teamsubmission) {
+            $teamsubmission->assignid = $assignid;
+            $teamsubmission->submittedby = $userid;
+            $teamsubmission->timemodified = $now;
+            $DB->update_record('local_ipacsi_team_submission', $teamsubmission);
+            $teamsubmissionid = (int)$teamsubmission->id;
+        } else {
+            $teamsubmissionid = $DB->insert_record('local_ipacsi_team_submission', (object)[
+                'assignid' => $assignid,
+                'submissionid' => $submissionid,
+                'submittedby' => $userid,
+                'timecreated' => $now,
+                'timemodified' => $now,
+            ]);
+        }
+
+        $DB->delete_records('local_ipacsi_team_members', ['teamsubmissionid' => $teamsubmissionid]);
+
+        foreach ($validmembers as $memberid) {
+            $DB->insert_record('local_ipacsi_team_members', (object)[
+                'teamsubmissionid' => $teamsubmissionid,
+                'userid' => $memberid,
+            ]);
+        }
+
+        $transaction->allow_commit();
+    } catch (Exception $e) {
+        $transaction->rollback($e);
+        throw $e;
+    }
+
+    error_log('local_ipacsi: save_team_submission assignid=' . $assignid
+        . ' submissionid=' . $submissionid
+        . ' submittedby=' . $userid
+        . ' members=' . implode(',', $validmembers));
+}
+
+/**
+ * Render IPACSI team members for graders viewing a student submission.
+ *
+ * @param assign $assign Assignment instance.
+ * @param int $userid Student being viewed.
+ * @return string Safe HTML, or empty string when nothing to show.
+ */
+function local_ipacsi_render_team_submission_info(assign $assign, int $userid): string {
+    global $DB;
+
+    $context = $assign->get_context();
+    if (!has_any_capability(['mod/assign:grade', 'mod/assign:viewgrades'], $context)) {
+        return '';
+    }
+
+    $assignid = (int)$assign->get_instance()->id;
+    $rule = $DB->get_record('local_ipacsi_assign_rules', ['assignid' => $assignid]);
+
+    if (!$rule || ($rule->submissionmode ?? 'individual') !== 'group') {
+        return '';
+    }
+
+    $teamsubmission = $DB->get_record_sql(
+        "SELECT ts.*
+           FROM {local_ipacsi_team_submission} ts
+           JOIN {local_ipacsi_team_members} tm ON tm.teamsubmissionid = ts.id
+          WHERE ts.assignid = :assignid
+            AND tm.userid = :userid
+       ORDER BY ts.timemodified DESC, ts.id DESC",
+        ['assignid' => $assignid, 'userid' => $userid]
+    );
+
+    if (!$teamsubmission) {
+        return '';
+    }
+
+    $memberids = array_map('intval', $DB->get_fieldset_select(
+        'local_ipacsi_team_members',
+        'userid',
+        'teamsubmissionid = :teamsubmissionid',
+        ['teamsubmissionid' => $teamsubmission->id]
+    ));
+
+    if (empty($memberids)) {
+        return '';
+    }
+
+    $members = local_ipacsi_get_active_users_by_ids($memberids);
+    if (empty($members)) {
+        return '';
+    }
+
+    $leaderid = (int)$teamsubmission->submittedby;
+    uasort($members, function(stdClass $a, stdClass $b) use ($leaderid): int {
+        if ((int)$a->id === $leaderid) {
+            return -1;
+        }
+        if ((int)$b->id === $leaderid) {
+            return 1;
+        }
+        return strcasecmp(fullname($a), fullname($b));
+    });
+
+    $items = [];
+    foreach ($members as $member) {
+        $label = fullname($member);
+        if ((int)$member->id === $leaderid) {
+            $label .= ' (enviou)';
+        }
+        $items[] = html_writer::tag('li', s($label));
+    }
+
+    $list = html_writer::tag('ul', implode('', $items), ['class' => 'ipacsi-team-members']);
+    $title = html_writer::tag('h4', s('Grupo IPACSI'), ['class' => 'ipacsi-team-title']);
+    return html_writer::div($title . $list, 'ipacsi-team-info box py-3');
+}
+
 function local_ipacsi_save_assign_rule_from_form($data, $assignid) {
     global $DB, $USER;
 
@@ -66,11 +276,17 @@ function local_ipacsi_save_assign_rule_from_form($data, $assignid) {
     $courseid = (int)$data->course;
 
     $mode = optional_param('ipacsi_recipientmode', 'all_teachers', PARAM_ALPHAEXT);
+    $submissionmode = optional_param('ipacsi_submissionmode', 'individual', PARAM_ALPHAEXT);
     $manualteachers = optional_param_array('ipacsi_manualteachers', [], PARAM_INT);
 
     $validmodes = ['all_teachers', 'creator', 'orientation', 'manual'];
     if (!in_array($mode, $validmodes, true)) {
         $mode = 'all_teachers';
+    }
+
+    $validsubmissionmodes = ['individual', 'group'];
+    if (!in_array($submissionmode, $validsubmissionmodes, true)) {
+        $submissionmode = 'individual';
     }
 
     $now = time();
@@ -80,6 +296,7 @@ function local_ipacsi_save_assign_rule_from_form($data, $assignid) {
     if ($rule) {
         $rule->courseid = $courseid;
         $rule->recipientmode = $mode;
+        $rule->submissionmode = $submissionmode;
         $rule->timemodified = $now;
         $DB->update_record('local_ipacsi_assign_rules', $rule);
         $ruleid = $rule->id;
@@ -88,6 +305,7 @@ function local_ipacsi_save_assign_rule_from_form($data, $assignid) {
             'assignid' => $assignid,
             'courseid' => $courseid,
             'recipientmode' => $mode,
+            'submissionmode' => $submissionmode,
             'createdby' => $USER->id,
             'timecreated' => $now,
             'timemodified' => $now,
