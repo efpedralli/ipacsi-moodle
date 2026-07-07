@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<XMLDB PATH="local/ipacsi/db" VERSION="2026070401" COMMENT="IPACSI local plugin tables">
+<XMLDB PATH="local/ipacsi/db" VERSION="2026070600" COMMENT="IPACSI local plugin tables">
   <TABLES>
     <TABLE NAME="local_ipacsi_orientation" COMMENT="Student to teacher orientation links">
       <FIELDS>
@@ -86,6 +86,89 @@
         <INDEX NAME="teamsubmissionid" UNIQUE="false" FIELDS="teamsubmissionid"/>
         <INDEX NAME="userid" UNIQUE="false" FIELDS="userid"/>
         <INDEX NAME="teamsubmissionid_userid_unique" UNIQUE="true" FIELDS="teamsubmissionid, userid"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_ipacsi_course_forms" COMMENT="Per-course enrollment form configuration">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="enabled" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0"/>
+        <FIELD NAME="formtype" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="standard"/>
+        <FIELD NAME="requiresapproval" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="1"/>
+        <FIELD NAME="requiresdocuments" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0"/>
+        <FIELD NAME="autoenrol" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0"/>
+        <FIELD NAME="publictoken" TYPE="char" LENGTH="64" NOTNULL="true" DEFAULT=""/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="courseid_unique" UNIQUE="true" FIELDS="courseid"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_ipacsi_applications" COMMENT="Course enrollment applications">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="courseid" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="false"/>
+        <FIELD NAME="formtype" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="standard"/>
+        <FIELD NAME="status" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="pending"/>
+        <FIELD NAME="fullname" TYPE="char" LENGTH="255" NOTNULL="false"/>
+        <FIELD NAME="birthdate" TYPE="int" LENGTH="10" NOTNULL="false"/>
+        <FIELD NAME="cpf" TYPE="char" LENGTH="14" NOTNULL="false"/>
+        <FIELD NAME="rg" TYPE="char" LENGTH="30" NOTNULL="false"/>
+        <FIELD NAME="email" TYPE="char" LENGTH="255" NOTNULL="false"/>
+        <FIELD NAME="phone" TYPE="char" LENGTH="30" NOTNULL="false"/>
+        <FIELD NAME="address_street" TYPE="char" LENGTH="255" NOTNULL="false"/>
+        <FIELD NAME="address_number" TYPE="char" LENGTH="20" NOTNULL="false"/>
+        <FIELD NAME="address_complement" TYPE="char" LENGTH="100" NOTNULL="false"/>
+        <FIELD NAME="address_district" TYPE="char" LENGTH="100" NOTNULL="false"/>
+        <FIELD NAME="city" TYPE="char" LENGTH="120" NOTNULL="false"/>
+        <FIELD NAME="uf" TYPE="char" LENGTH="2" NOTNULL="false"/>
+        <FIELD NAME="cep" TYPE="char" LENGTH="10" NOTNULL="false"/>
+        <FIELD NAME="professional_activity" TYPE="char" LENGTH="255" NOTNULL="false"/>
+        <FIELD NAME="course_modality" TYPE="char" LENGTH="100" NOTNULL="false"/>
+        <FIELD NAME="payment_option" TYPE="char" LENGTH="100" NOTNULL="false"/>
+        <FIELD NAME="invoice_responsible" TYPE="char" LENGTH="255" NOTNULL="false"/>
+        <FIELD NAME="financial_responsible_info" TYPE="text" NOTNULL="false"/>
+        <FIELD NAME="has_degree" TYPE="char" LENGTH="50" NOTNULL="false"/>
+        <FIELD NAME="degree_area" TYPE="char" LENGTH="255" NOTNULL="false"/>
+        <FIELD NAME="notes" TYPE="text" NOTNULL="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="approvedby" TYPE="int" LENGTH="10" NOTNULL="false"/>
+        <FIELD NAME="approvedat" TYPE="int" LENGTH="10" NOTNULL="false"/>
+        <FIELD NAME="rejectedby" TYPE="int" LENGTH="10" NOTNULL="false"/>
+        <FIELD NAME="rejectedat" TYPE="int" LENGTH="10" NOTNULL="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="cpf" UNIQUE="false" FIELDS="cpf"/>
+        <INDEX NAME="email" UNIQUE="false" FIELDS="email"/>
+        <INDEX NAME="courseid_status" UNIQUE="false" FIELDS="courseid, status"/>
+      </INDEXES>
+    </TABLE>
+
+    <TABLE NAME="local_ipacsi_application_history" COMMENT="Enrollment application status history">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="applicationid" TYPE="int" LENGTH="10" NOTNULL="true"/>
+        <FIELD NAME="status" TYPE="char" LENGTH="20" NOTNULL="true"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="false"/>
+        <FIELD NAME="observation" TYPE="text" NOTNULL="false"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="applicationid" UNIQUE="false" FIELDS="applicationid"/>
       </INDEXES>
     </TABLE>
   </TABLES>

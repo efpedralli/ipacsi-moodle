@@ -266,6 +266,155 @@ function local_ipacsi_render_team_submission_info(assign $assign, int $userid): 
     return html_writer::div($title . $list, 'ipacsi-team-info box py-3');
 }
 
+/**
+ * Return IPACSI team member user ids for a student on an assignment.
+ *
+ * @param int $assignid Assignment instance id.
+ * @param int $userid Student id (any team member).
+ * @return int[] Member user ids including the given student.
+ */
+function local_ipacsi_get_team_member_ids(int $assignid, int $userid): array {
+    global $DB;
+
+    $teamsubmission = $DB->get_record_sql(
+        "SELECT ts.id
+           FROM {local_ipacsi_team_submission} ts
+           JOIN {local_ipacsi_team_members} tm ON tm.teamsubmissionid = ts.id
+          WHERE ts.assignid = :assignid
+            AND tm.userid = :userid
+       ORDER BY ts.timemodified DESC, ts.id DESC",
+        ['assignid' => $assignid, 'userid' => $userid],
+        IGNORE_MULTIPLE
+    );
+
+    if (!$teamsubmission) {
+        return [];
+    }
+
+    return array_values(array_unique(array_map('intval', $DB->get_fieldset_select(
+        'local_ipacsi_team_members',
+        'userid',
+        'teamsubmissionid = :teamsubmissionid',
+        ['teamsubmissionid' => $teamsubmission->id]
+    ))));
+}
+
+/**
+ * Replicate a graded submission to other IPACSI team members.
+ *
+ * Uses assign::update_grade() only (no direct SQL on grade tables).
+ *
+ * @param assign $assign Assignment instance.
+ * @param stdClass $sourcegrade assign_grades record for the graded student.
+ * @param int $gradeduserid Student who received the original grade.
+ */
+function local_ipacsi_replicate_team_grade(assign $assign, stdClass $sourcegrade, int $gradeduserid): void {
+    global $DB;
+
+    static $replicating = false;
+
+    if ($replicating) {
+        error_log('local_ipacsi: replicate_team_grade skipped (recursion guard) assignid='
+            . (int)$assign->get_instance()->id . ' userid=' . $gradeduserid);
+        return;
+    }
+
+    $assignid = (int)$assign->get_instance()->id;
+
+    $rule = $DB->get_record('local_ipacsi_assign_rules', ['assignid' => $assignid]);
+    if (!$rule || ($rule->submissionmode ?? 'individual') !== 'group') {
+        return;
+    }
+
+    if ($sourcegrade->grade === null || (float)$sourcegrade->grade == -1.0) {
+        error_log('local_ipacsi: replicate_team_grade skipped (no final grade) assignid='
+            . $assignid . ' userid=' . $gradeduserid);
+        return;
+    }
+
+    $memberids = local_ipacsi_get_team_member_ids($assignid, $gradeduserid);
+    error_log('local_ipacsi: replicate_team_grade assignid=' . $assignid
+        . ' userid_origem=' . $gradeduserid
+        . ' membros_encontrados=' . implode(',', $memberids));
+
+    if (count($memberids) < 2) {
+        return;
+    }
+
+    $attemptnumber = (int)($sourcegrade->attemptnumber ?? 0);
+    $replicatedgrade = (float)$sourcegrade->grade;
+    $updatedmembers = [];
+
+    $replicating = true;
+    try {
+        foreach ($memberids as $memberid) {
+            if ($memberid === $gradeduserid) {
+                continue;
+            }
+            if ($assign->grading_disabled($memberid)) {
+                continue;
+            }
+
+            $membergrade = $assign->get_user_grade($memberid, true, $attemptnumber);
+
+            if (!local_ipacsi_assign_grade_needs_update($membergrade, $sourcegrade)) {
+                continue;
+            }
+
+            $membergrade->grade = $sourcegrade->grade;
+            $membergrade->grader = (int)$sourcegrade->grader;
+            $membergrade->attemptnumber = $attemptnumber;
+            if (property_exists($sourcegrade, 'penalty')) {
+                $membergrade->penalty = $sourcegrade->penalty;
+            }
+
+            if ($assign->update_grade($membergrade)) {
+                $updatedmembers[] = $memberid;
+            }
+        }
+    } finally {
+        $replicating = false;
+    }
+
+    error_log('local_ipacsi: replicate_team_grade assignid=' . $assignid
+        . ' userid_origem=' . $gradeduserid
+        . ' membros_atualizados=' . implode(',', $updatedmembers)
+        . ' nota_replicada=' . $replicatedgrade);
+}
+
+/**
+ * Whether a team member's assign_grades row should be updated from the source grade.
+ *
+ * @param stdClass $membergrade Current member grade record.
+ * @param stdClass $sourcegrade Source assign_grades record.
+ */
+function local_ipacsi_assign_grade_needs_update(stdClass $membergrade, stdClass $sourcegrade): bool {
+    require_once($GLOBALS['CFG']->libdir . '/gradelib.php');
+
+    $membergradevalue = $membergrade->grade;
+    $sourcegradevalue = $sourcegrade->grade;
+
+    if ($membergradevalue === null || (float)$membergradevalue == -1.0) {
+        return true;
+    }
+
+    if (grade_floats_different((float)$membergradevalue, (float)$sourcegradevalue)) {
+        return true;
+    }
+
+    if ((int)$membergrade->grader !== (int)$sourcegrade->grader) {
+        return true;
+    }
+
+    if (property_exists($sourcegrade, 'penalty') && property_exists($membergrade, 'penalty')) {
+        if (grade_floats_different((float)$membergrade->penalty, (float)$sourcegrade->penalty)) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
 function local_ipacsi_save_assign_rule_from_form($data, $assignid) {
     global $DB, $USER;
 
@@ -468,4 +617,430 @@ function local_ipacsi_apply_multipage_course_layout(): int {
     }
 
     return $updated;
+}
+
+// ---------------------------------------------------------------------------
+// Enrollment — course edit form integration (Phase 2).
+// ---------------------------------------------------------------------------
+
+/**
+ * Whether a course category (or any ancestor) is CEPACH.
+ *
+ * @param int $categoryid
+ */
+function local_ipacsi_is_cepach_category(int $categoryid): bool {
+    global $DB;
+
+    $category = $DB->get_record('course_categories', ['id' => $categoryid], 'id, path');
+    if (!$category) {
+        return false;
+    }
+
+    $pathids = array_filter(explode('/', trim($category->path, '/')));
+    if (empty($pathids)) {
+        return false;
+    }
+
+    [$insql, $params] = $DB->get_in_or_equal($pathids, SQL_PARAMS_NAMED, 'cat');
+    $names = $DB->get_fieldset_select('course_categories', 'name', "id $insql", $params);
+
+    foreach ($names as $name) {
+        if (core_text::strtolower(trim($name)) === 'cepach') {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/**
+ * Default enrollment settings for a course category.
+ *
+ * @param int $categoryid
+ * @return array<string, int|string>
+ */
+function local_ipacsi_get_enrollment_defaults_for_category(int $categoryid): array {
+    if (local_ipacsi_is_cepach_category($categoryid)) {
+        return [
+            'ipacsi_enrollment_enabled' => 1,
+            'ipacsi_formtype' => \local_ipacsi\enrollment\constants::FORM_CEPACH_FULL,
+            'ipacsi_requiresapproval' => 1,
+            'ipacsi_requiresdocuments' => 1,
+            'ipacsi_autoenrol' => 0,
+        ];
+    }
+
+    return [
+        'ipacsi_enrollment_enabled' => 0,
+        'ipacsi_formtype' => \local_ipacsi\enrollment\constants::FORM_STANDARD,
+        'ipacsi_requiresapproval' => 1,
+        'ipacsi_requiresdocuments' => 0,
+        'ipacsi_autoenrol' => 0,
+    ];
+}
+
+/**
+ * Map DB config row to course form field names.
+ *
+ * @param \stdClass $target
+ * @param \stdClass $config
+ */
+function local_ipacsi_apply_config_to_course_form_data(\stdClass $target, \stdClass $config): void {
+    $target->ipacsi_enrollment_enabled = (int) $config->enabled;
+    $target->ipacsi_formtype = $config->formtype;
+    $target->ipacsi_requiresapproval = (int) $config->requiresapproval;
+    $target->ipacsi_requiresdocuments = (int) $config->requiresdocuments;
+    $target->ipacsi_autoenrol = (int) $config->autoenrol;
+    $target->ipacsi_publictoken = $config->publictoken ?? '';
+}
+
+/**
+ * @param \stdClass $target
+ * @param array<string, int|string> $defaults
+ */
+function local_ipacsi_apply_defaults_to_course_form_data(\stdClass $target, array $defaults): void {
+    foreach ($defaults as $key => $value) {
+        $target->{$key} = $value;
+    }
+}
+
+/**
+ * Resolve category for the course edit form without reading protected customdata.
+ *
+ * @param \course_edit_form $formwrapper
+ * @return \stdClass|null
+ */
+function local_ipacsi_get_category_from_course_edit_form(\course_edit_form $formwrapper): ?\stdClass {
+    global $DB;
+
+    $course = $formwrapper->get_course();
+    if (!empty($course->category)) {
+        return $DB->get_record('course_categories', ['id' => (int) $course->category], '*', IGNORE_MISSING) ?: null;
+    }
+
+    $context = $formwrapper->get_context();
+    if ($context instanceof \context_coursecat) {
+        return $DB->get_record('course_categories', ['id' => (int) $context->instanceid], '*', IGNORE_MISSING) ?: null;
+    }
+
+    return null;
+}
+
+/**
+ * Populate course form data with enrollment config before set_data().
+ *
+ * @param \stdClass|null $course
+ * @param \stdClass|null $category
+ */
+function local_ipacsi_course_edit_form_set_data(?\stdClass $course, ?\stdClass $category): void {
+    if ($course === null) {
+        return;
+    }
+
+    $repo = new \local_ipacsi\enrollment\course_form_repository();
+
+    if (!empty($course->id)) {
+        $config = $repo->get_by_courseid((int) $course->id);
+        if ($config) {
+            local_ipacsi_apply_config_to_course_form_data($course, $config);
+            return;
+        }
+        $categoryid = (int) ($course->category ?? 0);
+    } else if ($category) {
+        $categoryid = (int) $category->id;
+    } else {
+        return;
+    }
+
+    if ($categoryid > 0) {
+        local_ipacsi_apply_defaults_to_course_form_data(
+            $course,
+            local_ipacsi_get_enrollment_defaults_for_category($categoryid)
+        );
+    }
+}
+
+/**
+ * Ensure local_ipacsi language strings are loaded (required during early course form hooks).
+ */
+function local_ipacsi_load_language_strings(): void {
+    $manager = get_string_manager();
+    $manager->load_component_strings('local_ipacsi', 'en');
+    $lang = current_language();
+    if ($lang !== 'en') {
+        $manager->load_component_strings('local_ipacsi', $lang);
+    }
+}
+
+/**
+ * Add IPACSI enrollment fields to the course edit form.
+ *
+ * @param \MoodleQuickForm $mform
+ * @param \stdClass|null $course
+ */
+function local_ipacsi_extend_course_edit_form(\MoodleQuickForm $mform, ?\stdClass $course = null): void {
+    local_ipacsi_load_language_strings();
+
+    $formtypes = [
+        \local_ipacsi\enrollment\constants::FORM_STANDARD => get_string('enrollment_formtype_standard', 'local_ipacsi'),
+        \local_ipacsi\enrollment\constants::FORM_CEPACH_FULL => get_string('enrollment_formtype_cepach', 'local_ipacsi'),
+    ];
+
+    $mform->addElement('header', 'ipacsi_enrollment', get_string('enrollment_header', 'local_ipacsi'));
+
+    $mform->addElement('advcheckbox', 'ipacsi_enrollment_enabled', get_string('enrollment_enabled', 'local_ipacsi'));
+    $mform->setType('ipacsi_enrollment_enabled', PARAM_INT);
+
+    $mform->addElement('select', 'ipacsi_formtype', get_string('enrollment_formtype', 'local_ipacsi'), $formtypes);
+    $mform->setType('ipacsi_formtype', PARAM_ALPHAEXT);
+
+    $mform->addElement('advcheckbox', 'ipacsi_requiresapproval', get_string('enrollment_requiresapproval', 'local_ipacsi'));
+    $mform->setType('ipacsi_requiresapproval', PARAM_INT);
+
+    $mform->addElement('advcheckbox', 'ipacsi_requiresdocuments', get_string('enrollment_requiresdocuments', 'local_ipacsi'));
+    $mform->setType('ipacsi_requiresdocuments', PARAM_INT);
+
+    $mform->addElement('advcheckbox', 'ipacsi_autoenrol', get_string('enrollment_autoenrol', 'local_ipacsi'));
+    $mform->setType('ipacsi_autoenrol', PARAM_INT);
+
+    $mform->disabledIf('ipacsi_requiresdocuments', 'ipacsi_formtype', 'eq', \local_ipacsi\enrollment\constants::FORM_CEPACH_FULL);
+    $mform->disabledIf('ipacsi_requiresapproval', 'ipacsi_formtype', 'eq', \local_ipacsi\enrollment\constants::FORM_CEPACH_FULL);
+    $mform->disabledIf('ipacsi_autoenrol', 'ipacsi_formtype', 'eq', \local_ipacsi\enrollment\constants::FORM_CEPACH_FULL);
+    $mform->disabledIf('ipacsi_requiresapproval', 'ipacsi_autoenrol', 'eq', 1);
+
+    if (!empty($course->id)) {
+        $mform->addElement(
+            'static',
+            'ipacsi_publiclink',
+            get_string('enrollment_publiclink', 'local_ipacsi'),
+            get_string('enrollment_publiclink_pending', 'local_ipacsi')
+        );
+    }
+}
+
+/**
+ * Update enrollment static elements after form data is loaded.
+ *
+ * @param \MoodleQuickForm $mform
+ */
+function local_ipacsi_course_edit_form_after_data(\MoodleQuickForm $mform): void {
+    if (!$mform->elementExists('ipacsi_publiclink')) {
+        return;
+    }
+
+    $courseid = (int) $mform->getElementValue('id');
+    if (!$courseid) {
+        return;
+    }
+
+    $config = (new \local_ipacsi\enrollment\course_form_repository())->get_by_courseid($courseid);
+    if (!$config || empty($config->publictoken)) {
+        return;
+    }
+
+    $url = new \moodle_url('/local/ipacsi/application.php', ['t' => $config->publictoken]);
+    $link = \html_writer::link($url, $url->out(false));
+    $mform->getElement('ipacsi_publiclink')->setText($link);
+}
+
+/**
+ * Validate enrollment fields on the course edit form.
+ *
+ * @param array $data
+ * @return array<string, string>
+ */
+function local_ipacsi_validate_course_enrollment_form(array $data): array {
+    $errors = [];
+
+    $formtype = $data['ipacsi_formtype'] ?? \local_ipacsi\enrollment\constants::FORM_STANDARD;
+    $requiresapproval = !empty($data['ipacsi_requiresapproval']);
+    $requiresdocuments = !empty($data['ipacsi_requiresdocuments']);
+    $autoenrol = !empty($data['ipacsi_autoenrol']);
+
+    if ($autoenrol && $requiresapproval) {
+        $errors['ipacsi_autoenrol'] = get_string('enrollment_error_autoenrol_approval', 'local_ipacsi');
+    }
+
+    if ($formtype === \local_ipacsi\enrollment\constants::FORM_CEPACH_FULL) {
+        if (!$requiresdocuments) {
+            $errors['ipacsi_requiresdocuments'] = get_string('enrollment_error_cepach_documents', 'local_ipacsi');
+        }
+        if (!$requiresapproval) {
+            $errors['ipacsi_requiresapproval'] = get_string('enrollment_error_cepach_approval', 'local_ipacsi');
+        }
+        if ($autoenrol) {
+            $errors['ipacsi_autoenrol'] = get_string('enrollment_error_cepach_autoenrol', 'local_ipacsi');
+        }
+    }
+
+    return $errors;
+}
+
+/**
+ * Normalize enrollment config applying business rules.
+ *
+ * @param \stdClass $config
+ */
+function local_ipacsi_normalize_enrollment_config(\stdClass $config): \stdClass {
+    if (!in_array($config->formtype, \local_ipacsi\enrollment\constants::form_types(), true)) {
+        $config->formtype = \local_ipacsi\enrollment\constants::FORM_STANDARD;
+    }
+
+    if ($config->formtype === \local_ipacsi\enrollment\constants::FORM_CEPACH_FULL) {
+        $config->requiresdocuments = 1;
+        $config->requiresapproval = 1;
+        $config->autoenrol = 0;
+    }
+
+    if (!empty($config->autoenrol)) {
+        $config->requiresapproval = 0;
+    }
+
+    $config->enabled = (int) !empty($config->enabled);
+    $config->requiresapproval = (int) !empty($config->requiresapproval);
+    $config->requiresdocuments = (int) !empty($config->requiresdocuments);
+    $config->autoenrol = (int) !empty($config->autoenrol);
+
+    return $config;
+}
+
+/**
+ * Generate a unique public token for enrollment links.
+ */
+function local_ipacsi_generate_public_token(): string {
+    global $DB;
+
+    do {
+        $token = random_string(32);
+    } while ($DB->record_exists('local_ipacsi_course_forms', ['publictoken' => $token]));
+
+    return $token;
+}
+
+/**
+ * Persist enrollment configuration from the course edit form.
+ *
+ * @param \stdClass $course Course record (must include id).
+ * @param \stdClass $data Form submission data.
+ */
+function local_ipacsi_save_course_form_config(\stdClass $course, \stdClass $data): void {
+    if (empty($course->id)) {
+        return;
+    }
+
+    $repo = new \local_ipacsi\enrollment\course_form_repository();
+    $existing = $repo->get_by_courseid((int) $course->id);
+
+    $config = (object) [
+        'courseid' => (int) $course->id,
+        'enabled' => $data->ipacsi_enrollment_enabled ?? 0,
+        'formtype' => $data->ipacsi_formtype ?? \local_ipacsi\enrollment\constants::FORM_STANDARD,
+        'requiresapproval' => $data->ipacsi_requiresapproval ?? 0,
+        'requiresdocuments' => $data->ipacsi_requiresdocuments ?? 0,
+        'autoenrol' => $data->ipacsi_autoenrol ?? 0,
+        'publictoken' => $existing->publictoken ?? '',
+    ];
+
+    $config = local_ipacsi_normalize_enrollment_config($config);
+
+    if (empty($config->publictoken)) {
+        $config->publictoken = local_ipacsi_generate_public_token();
+    }
+
+    $repo->upsert_config($config);
+}
+
+/**
+ * Queue a success notification with the public enrollment link after course save.
+ *
+ * @param int $courseid
+ * @param \stdClass $data Course edit form submission data.
+ */
+function local_ipacsi_notify_enrollment_enabled(int $courseid, \stdClass $data): void {
+    if (empty($data->ipacsi_enrollment_enabled)) {
+        return;
+    }
+
+    if (!has_capability('local/ipacsi:manage', \context_system::instance())) {
+        return;
+    }
+
+    local_ipacsi_load_language_strings();
+
+    $config = (new \local_ipacsi\enrollment\course_form_repository())->get_by_courseid($courseid);
+    if (!$config || empty($config->enabled) || empty($config->publictoken)) {
+        return;
+    }
+
+    $publicurl = (new \moodle_url('/local/ipacsi/application.php', ['t' => $config->publictoken]))->out(false);
+    $applicationsurl = new \moodle_url('/local/ipacsi/applications.php', ['courseid' => $courseid]);
+    $inputid = 'ipacsi-enrollment-link-' . $courseid;
+    $btnid = $inputid . '-copy';
+
+    $html = \html_writer::tag('p', get_string('enrollment_saved_notice', 'local_ipacsi'));
+    $html .= \html_writer::start_div('mb-2');
+    $html .= \html_writer::tag('label', get_string('enrollment_publiclink', 'local_ipacsi'), [
+        'for' => $inputid,
+        'class' => 'form-label',
+    ]);
+    $html .= \html_writer::start_div('input-group');
+    $html .= \html_writer::empty_tag('input', [
+        'type' => 'text',
+        'readonly' => 'readonly',
+        'class' => 'form-control',
+        'id' => $inputid,
+        'value' => $publicurl,
+    ]);
+    $html .= \html_writer::tag('button', get_string('enrollment_copy_link', 'local_ipacsi'), [
+        'type' => 'button',
+        'class' => 'btn btn-secondary',
+        'id' => $btnid,
+    ]);
+    $html .= \html_writer::end_div();
+    $html .= \html_writer::end_div();
+    $html .= \html_writer::link(
+        $applicationsurl,
+        get_string('enrollment_view_applications', 'local_ipacsi'),
+        ['class' => 'btn btn-primary']
+    );
+    $html .= \html_writer::script(
+        '(function(){var b=document.getElementById(' . json_encode($btnid) . ');' .
+        'var i=document.getElementById(' . json_encode($inputid) . ');' .
+        'if(!b||!i){return;}' .
+        'b.addEventListener("click",function(){i.focus();i.select();' .
+        'try{if(navigator.clipboard){navigator.clipboard.writeText(i.value);}' .
+        'else{document.execCommand("copy");}}catch(e){}});})();'
+    );
+
+    \core\notification::add($html, \core\notification::SUCCESS);
+}
+
+/**
+ * Add IPACSI enrollment link to the course navigation for managers.
+ *
+ * @param \navigation_node $navigation
+ * @param \stdClass $course
+ * @param \context $context
+ */
+function local_ipacsi_extend_navigation_course($navigation, $course, $context) {
+    if (!has_capability('local/ipacsi:manage', \context_system::instance())) {
+        return;
+    }
+
+    $config = (new \local_ipacsi\enrollment\course_form_repository())->get_by_courseid((int) $course->id);
+    if (!$config || empty($config->enabled)) {
+        return;
+    }
+
+    local_ipacsi_load_language_strings();
+
+    $url = new \moodle_url('/local/ipacsi/applications.php', ['courseid' => (int) $course->id]);
+    $navigation->add(
+        get_string('course_nav_enrollment', 'local_ipacsi'),
+        $url,
+        \navigation_node::TYPE_SETTING,
+        null,
+        'ipacsi_enrollment',
+        new \pix_icon('i/users', '')
+    );
 }

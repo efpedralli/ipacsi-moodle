@@ -1,0 +1,25 @@
+{{!
+    @template local_ipacsi/email_application_approved
+
+    E-mail sent to the applicant when their enrollment is approved.
+}}
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>{{#str}}email_subject_approved, local_ipacsi{{/str}}</title>
+</head>
+<body style="font-family: sans-serif; color: #333;">
+    <p><strong>{{sitefullname}}</strong></p>
+    <p>{{#str}}email_approved_greeting, local_ipacsi{{/str}}</p>
+    <p>{{#str}}email_approved_intro, local_ipacsi{{/str}}</p>
+    <p><strong>{{coursename}}</strong></p>
+    <p>{{#str}}email_approved_body, local_ipacsi{{/str}}</p>
+    <p>{{#str}}email_approved_access, local_ipacsi{{/str}}</p>
+    <p><a href="{{loginurl}}">{{loginurl}}</a></p>
+    <p>{{#str}}email_approved_forgotpassword, local_ipacsi{{/str}}</p>
+    <p><a href="{{forgotpasswordurl}}">{{forgotpasswordurl}}</a></p>
+    <hr>
+    <p style="font-size: 0.9em; color: #666;">{{#str}}email_footer_automatic, local_ipacsi{{/str}}</p>
+</body>
+</html>

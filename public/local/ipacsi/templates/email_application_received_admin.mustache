@@ -1,0 +1,50 @@
+{{!
+    @template local_ipacsi/email_application_received_admin
+
+    E-mail sent to configured staff when a new enrollment application is submitted.
+}}
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>{{#str}}email_subject_received_admin, local_ipacsi, {{coursename}}{{/str}}</title>
+</head>
+<body style="font-family: sans-serif; color: #333;">
+    <p><strong>{{sitefullname}}</strong></p>
+    <p>{{#str}}email_admin_intro, local_ipacsi{{/str}}</p>
+    <table style="border-collapse: collapse; width: 100%; max-width: 600px;">
+        <tr>
+            <th style="text-align: left; padding: 0.5em; border: 1px solid #ccc;">{{#str}}email_admin_label_course, local_ipacsi{{/str}}</th>
+            <td style="padding: 0.5em; border: 1px solid #ccc;">{{coursename}}</td>
+        </tr>
+        <tr>
+            <th style="text-align: left; padding: 0.5em; border: 1px solid #ccc;">{{#str}}email_admin_label_student, local_ipacsi{{/str}}</th>
+            <td style="padding: 0.5em; border: 1px solid #ccc;">{{fullname}}</td>
+        </tr>
+        <tr>
+            <th style="text-align: left; padding: 0.5em; border: 1px solid #ccc;">{{#str}}email_admin_label_email, local_ipacsi{{/str}}</th>
+            <td style="padding: 0.5em; border: 1px solid #ccc;">{{email}}</td>
+        </tr>
+        <tr>
+            <th style="text-align: left; padding: 0.5em; border: 1px solid #ccc;">{{#str}}application_cpf, local_ipacsi{{/str}}</th>
+            <td style="padding: 0.5em; border: 1px solid #ccc;">{{cpf}}</td>
+        </tr>
+        <tr>
+            <th style="text-align: left; padding: 0.5em; border: 1px solid #ccc;">{{#str}}email_admin_label_phone, local_ipacsi{{/str}}</th>
+            <td style="padding: 0.5em; border: 1px solid #ccc;">{{phone}}</td>
+        </tr>
+        <tr>
+            <th style="text-align: left; padding: 0.5em; border: 1px solid #ccc;">{{#str}}email_admin_label_type, local_ipacsi{{/str}}</th>
+            <td style="padding: 0.5em; border: 1px solid #ccc;">{{formtype}}</td>
+        </tr>
+        <tr>
+            <th style="text-align: left; padding: 0.5em; border: 1px solid #ccc;">{{#str}}email_admin_label_status, local_ipacsi{{/str}}</th>
+            <td style="padding: 0.5em; border: 1px solid #ccc;">{{#str}}email_admin_status_pending, local_ipacsi{{/str}}</td>
+        </tr>
+    </table>
+    <p>{{#str}}email_admin_review_link, local_ipacsi{{/str}}</p>
+    <p><a href="{{applicationurl}}">{{applicationurl}}</a></p>
+    <hr>
+    <p style="font-size: 0.9em; color: #666;">{{#str}}email_footer_automatic, local_ipacsi{{/str}}</p>
+</body>
+</html>

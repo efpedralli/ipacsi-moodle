@@ -1,0 +1,21 @@
+{{!
+    @template local_ipacsi/email_application_rejected
+
+    E-mail sent to the applicant when their enrollment is rejected.
+}}
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>{{#str}}email_subject_rejected, local_ipacsi{{/str}}</title>
+</head>
+<body style="font-family: sans-serif; color: #333;">
+    <p><strong>{{sitefullname}}</strong></p>
+    <p>{{#str}}email_rejected_intro, local_ipacsi{{/str}}</p>
+    <p><strong>{{coursename}}</strong></p>
+    <p>{{#str}}email_rejected_body, local_ipacsi{{/str}}</p>
+    <p>{{#str}}email_rejected_contact, local_ipacsi{{/str}}</p>
+    <hr>
+    <p style="font-size: 0.9em; color: #666;">{{#str}}email_footer_automatic, local_ipacsi{{/str}}</p>
+</body>
+</html>
