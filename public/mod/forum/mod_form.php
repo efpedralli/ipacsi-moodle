@@ -207,6 +207,15 @@ class mod_forum_mod_form extends moodleform_mod {
 
 //-------------------------------------------------------------------------------
 
+        // IPACSI Q&A forum settings.
+        global $CFG;
+        if (file_exists($CFG->dirroot . '/local/ipacsi/lib.php')) {
+            require_once($CFG->dirroot . '/local/ipacsi/lib.php');
+            if (function_exists('local_ipacsi_extend_forum_mod_form')) {
+                local_ipacsi_extend_forum_mod_form($mform, $COURSE->id, $this->current->id ?? 0);
+            }
+        }
+
         // Add the whole forum grading options.
         $this->add_forum_grade_settings($mform, 'forum');
 

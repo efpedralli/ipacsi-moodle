@@ -16,7 +16,8 @@ function local_ipacsi_extend_assign_mod_form($mform, $courseid, $assignid = 0) {
     $teachers = [];
     if ($courseid) {
         $context = context_course::instance($courseid);
-        $users = get_enrolled_users($context, '', 0, 'u.id, u.firstname, u.lastname, u.email');
+        $userfields = 'u.id, u.firstname, u.lastname, u.firstnamephonetic, u.lastnamephonetic, u.middlename, u.alternatename, u.email';
+        $users = get_enrolled_users($context, '', 0, $userfields);
 
         foreach ($users as $user) {
             if (has_capability('mod/assign:grade', $context, $user)) {
@@ -86,7 +87,8 @@ function local_ipacsi_extend_assign_submission_form($mform, assign $assign, int 
 
     $students = [];
     $context = $assign->get_context();
-    $users = get_enrolled_users($context, 'mod/assign:submit', 0, 'u.id, u.firstname, u.lastname, u.email');
+    $userfields = 'u.id, u.firstname, u.lastname, u.firstnamephonetic, u.lastnamephonetic, u.middlename, u.alternatename, u.email';
+    $users = get_enrolled_users($context, 'mod/assign:submit', 0, $userfields);
 
     foreach ($users as $user) {
         if ((int)$user->id === (int)$userid) {
@@ -1043,4 +1045,499 @@ function local_ipacsi_extend_navigation_course($navigation, $course, $context) {
         'ipacsi_enrollment',
         new \pix_icon('i/users', '')
     );
+}
+
+/**
+ * Extend the forum activity form with IPACSI Q&A settings.
+ *
+ * @param MoodleQuickForm $mform
+ * @param int $courseid
+ * @param int $forumid
+ */
+function local_ipacsi_extend_forum_mod_form($mform, $courseid, $forumid = 0) {
+    global $DB;
+
+    local_ipacsi_load_language_strings();
+
+    $mform->addElement('header', 'ipacsi_forum_settings', get_string('forum_qa_header', 'local_ipacsi'));
+
+    $enabled = 0;
+    $currentmode = 'orientation';
+    $selectedteachers = [];
+
+    if ($forumid) {
+        $rule = $DB->get_record('local_ipacsi_forum_rules', ['forumid' => (int)$forumid]);
+        if ($rule) {
+            $enabled = 1;
+            $currentmode = $rule->recipientmode;
+            $selectedteachers = $DB->get_fieldset_select(
+                'local_ipacsi_forum_recips',
+                'teacherid',
+                'ruleid = :ruleid',
+                ['ruleid' => $rule->id]
+            );
+        }
+    }
+
+    $mform->addElement('selectyesno', 'ipacsi_qa_enabled', get_string('forum_qa_enabled', 'local_ipacsi'));
+    $mform->setType('ipacsi_qa_enabled', PARAM_INT);
+    $mform->setDefault('ipacsi_qa_enabled', $enabled);
+    $mform->addHelpButton('ipacsi_qa_enabled', 'forum_qa_enabled', 'local_ipacsi');
+
+    $modes = [
+        'all_teachers' => get_string('forum_qa_mode_all_teachers', 'local_ipacsi'),
+        'creator' => get_string('forum_qa_mode_creator', 'local_ipacsi'),
+        'orientation' => get_string('forum_qa_mode_orientation', 'local_ipacsi'),
+        'manual' => get_string('forum_qa_mode_manual', 'local_ipacsi'),
+    ];
+
+    $teachers = [];
+    if ($courseid) {
+        $context = context_course::instance($courseid);
+        $userfields = 'u.id, u.firstname, u.lastname, u.firstnamephonetic, u.lastnamephonetic, u.middlename, u.alternatename, u.email';
+        $users = get_enrolled_users($context, '', 0, $userfields);
+        foreach ($users as $user) {
+            // Same teacher detection as assign/orientation: graders, not students.
+            if (has_capability('mod/assign:grade', $context, $user)) {
+                $teachers[(int)$user->id] = fullname($user) . ' (' . $user->email . ')';
+            }
+        }
+    }
+
+    $mform->addElement('select', 'ipacsi_forum_recipientmode', get_string('forum_qa_recipientmode', 'local_ipacsi'), $modes);
+    $mform->setType('ipacsi_forum_recipientmode', PARAM_ALPHAEXT);
+    $mform->setDefault('ipacsi_forum_recipientmode', $currentmode);
+    $mform->hideIf('ipacsi_forum_recipientmode', 'ipacsi_qa_enabled', 'eq', 0);
+
+    $mform->addElement('autocomplete', 'ipacsi_forum_manualteachers', get_string('forum_qa_manualteachers', 'local_ipacsi'), $teachers, [
+        'multiple' => true,
+        'noselectionstring' => get_string('forum_qa_manualteachers_noselection', 'local_ipacsi'),
+    ]);
+    $mform->setType('ipacsi_forum_manualteachers', PARAM_RAW);
+    $mform->setDefault('ipacsi_forum_manualteachers', array_map('intval', $selectedteachers));
+    $mform->hideIf('ipacsi_forum_manualteachers', 'ipacsi_qa_enabled', 'eq', 0);
+    $mform->hideIf('ipacsi_forum_manualteachers', 'ipacsi_forum_recipientmode', 'neq', 'manual');
+}
+
+/**
+ * Persist IPACSI Q&A forum rule from the activity form and apply capability overrides.
+ *
+ * @param stdClass $data Form data (must include course and coursemodule).
+ * @param int $forumid Forum instance id.
+ */
+function local_ipacsi_save_forum_rule_from_form($data, $forumid) {
+    global $DB, $USER;
+
+    if (empty($forumid) || empty($data->course) || empty($data->coursemodule)) {
+        return;
+    }
+
+    $courseid = (int)$data->course;
+    $enabled = isset($data->ipacsi_qa_enabled)
+        ? (int)$data->ipacsi_qa_enabled
+        : (int)optional_param('ipacsi_qa_enabled', 0, PARAM_INT);
+    $context = context_module::instance((int)$data->coursemodule);
+
+    if (!$enabled) {
+        local_ipacsi_delete_forum_rule((int)$forumid);
+        local_ipacsi_apply_forum_qa_overrides($context, false);
+        return;
+    }
+
+    $mode = isset($data->ipacsi_forum_recipientmode)
+        ? (string)$data->ipacsi_forum_recipientmode
+        : optional_param('ipacsi_forum_recipientmode', 'orientation', PARAM_ALPHAEXT);
+
+    if (isset($data->ipacsi_forum_manualteachers)) {
+        $manualteachers = array_map('intval', (array)$data->ipacsi_forum_manualteachers);
+    } else {
+        $manualteachers = optional_param_array('ipacsi_forum_manualteachers', [], PARAM_INT);
+    }
+
+    $validmodes = ['all_teachers', 'creator', 'orientation', 'manual'];
+    if (!in_array($mode, $validmodes, true)) {
+        $mode = 'orientation';
+    }
+
+    $now = time();
+    $rule = $DB->get_record('local_ipacsi_forum_rules', ['forumid' => (int)$forumid]);
+
+    if ($rule) {
+        $rule->courseid = $courseid;
+        $rule->recipientmode = $mode;
+        $rule->timemodified = $now;
+        $DB->update_record('local_ipacsi_forum_rules', $rule);
+        $ruleid = (int)$rule->id;
+    } else {
+        $ruleid = (int)$DB->insert_record('local_ipacsi_forum_rules', (object)[
+            'forumid' => (int)$forumid,
+            'courseid' => $courseid,
+            'recipientmode' => $mode,
+            'createdby' => (int)$USER->id,
+            'timecreated' => $now,
+            'timemodified' => $now,
+        ]);
+    }
+
+    $DB->delete_records('local_ipacsi_forum_recips', ['ruleid' => $ruleid]);
+
+    if ($mode === 'manual' && !empty($manualteachers)) {
+        foreach ($manualteachers as $teacherid) {
+            $DB->insert_record('local_ipacsi_forum_recips', (object)[
+                'ruleid' => $ruleid,
+                'teacherid' => (int)$teacherid,
+            ]);
+        }
+    }
+
+    local_ipacsi_apply_forum_qa_overrides($context, true);
+}
+
+/**
+ * Delete IPACSI Q&A rule and manual recipients for a forum.
+ *
+ * @param int $forumid
+ */
+function local_ipacsi_delete_forum_rule(int $forumid): void {
+    global $DB;
+
+    $rule = $DB->get_record('local_ipacsi_forum_rules', ['forumid' => $forumid]);
+    if (!$rule) {
+        return;
+    }
+
+    $DB->delete_records('local_ipacsi_forum_recips', ['ruleid' => $rule->id]);
+    $DB->delete_records('local_ipacsi_forum_rules', ['id' => $rule->id]);
+}
+
+/**
+ * Prevent students from replying in an IPACSI Q&A forum; allow starting discussions.
+ *
+ * @param context_module $context
+ * @param bool $enabled
+ */
+function local_ipacsi_apply_forum_qa_overrides(context_module $context, bool $enabled): void {
+    $studentroles = get_archetype_roles('student');
+    if (empty($studentroles)) {
+        return;
+    }
+
+    foreach ($studentroles as $role) {
+        if ($enabled) {
+            assign_capability('mod/forum:replypost', CAP_PREVENT, $role->id, $context->id, true);
+            assign_capability('mod/forum:startdiscussion', CAP_ALLOW, $role->id, $context->id, true);
+        } else {
+            unassign_capability('mod/forum:replypost', $role->id, $context->id);
+            unassign_capability('mod/forum:startdiscussion', $role->id, $context->id);
+        }
+    }
+
+    // Clear capability caches for this context.
+    $context->mark_dirty();
+}
+
+/**
+ * Default notifiable users for a Q&A forum: course teachers (graders).
+ *
+ * @param context_module $context
+ * @return array Users keyed by id.
+ */
+function local_ipacsi_get_forum_default_notifiable_users(context_module $context): array {
+    $coursecontext = $context->get_course_context();
+    $users = get_enrolled_users($coursecontext, 'mod/assign:grade', 0, 'u.*');
+    $result = [];
+    foreach ($users as $user) {
+        if (!empty($user->deleted) || !empty($user->suspended)) {
+            continue;
+        }
+        $result[(int)$user->id] = $user;
+    }
+    return $result;
+}
+
+/**
+ * Resolve notification recipients for a student question in an IPACSI Q&A forum.
+ *
+ * @param stdClass $forum Forum record.
+ * @param int $studentid Author of the question.
+ * @param array $defaultteachers Fallback teachers keyed by id.
+ * @return array Users keyed by id.
+ */
+function local_ipacsi_get_forum_notification_recipients(stdClass $forum, int $studentid, array $defaultteachers): array {
+    global $DB;
+
+    $rule = $DB->get_record('local_ipacsi_forum_rules', ['forumid' => (int)$forum->id]);
+    if (!$rule) {
+        return [];
+    }
+
+    if ($rule->recipientmode === 'all_teachers') {
+        return $defaultteachers;
+    }
+
+    $candidateids = [];
+
+    switch ($rule->recipientmode) {
+        case 'creator':
+            if (!empty($rule->createdby)) {
+                $candidateids[] = (int)$rule->createdby;
+            }
+            break;
+
+        case 'manual':
+            $candidateids = array_map('intval', $DB->get_fieldset_select(
+                'local_ipacsi_forum_recips',
+                'teacherid',
+                'ruleid = :ruleid',
+                ['ruleid' => $rule->id]
+            ));
+            break;
+
+        case 'orientation':
+            if ($studentid > 0) {
+                $orientation = $DB->get_record('local_ipacsi_orientation', [
+                    'courseid' => (int)$forum->course,
+                    'studentid' => $studentid,
+                    'active' => 1,
+                ]);
+                if ($orientation) {
+                    $candidateids[] = (int)$orientation->teacherid;
+                }
+            }
+            break;
+    }
+
+    $recipients = local_ipacsi_get_active_users_by_ids($candidateids);
+    if (empty($recipients)) {
+        return $defaultteachers;
+    }
+
+    return $recipients;
+}
+
+/**
+ * Notify designated teachers when a student posts a question in an IPACSI Q&A forum.
+ *
+ * @param \mod_forum\event\discussion_created $event
+ */
+function local_ipacsi_notify_forum_question(\mod_forum\event\discussion_created $event): void {
+    global $CFG, $DB, $OUTPUT, $SITE;
+
+    require_once($CFG->libdir . '/moodlelib.php');
+
+    $forumid = (int)($event->other['forumid'] ?? 0);
+    if (!$forumid) {
+        return;
+    }
+
+    $rule = $DB->get_record('local_ipacsi_forum_rules', ['forumid' => $forumid]);
+    if (!$rule) {
+        return;
+    }
+
+    $enable = get_config('local_ipacsi', 'enable_notifications');
+    if ($enable !== false && !(bool)$enable) {
+        return;
+    }
+
+    $context = $event->get_context();
+    if (!$context instanceof context_module) {
+        return;
+    }
+
+    $userid = (int)$event->userid;
+    // Teachers (graders) creating discussions are not student "questions".
+    $coursecontext = $context->get_course_context();
+    if (has_capability('mod/assign:grade', $coursecontext, $userid)) {
+        return;
+    }
+
+    $forum = $DB->get_record('forum', ['id' => $forumid], '*', IGNORE_MISSING);
+    if (!$forum) {
+        return;
+    }
+
+    $discussion = $DB->get_record('forum_discussions', ['id' => (int)$event->objectid], '*', IGNORE_MISSING);
+    if (!$discussion) {
+        return;
+    }
+
+    $post = null;
+    if (!empty($discussion->firstpost)) {
+        $post = $DB->get_record('forum_posts', ['id' => (int)$discussion->firstpost], '*', IGNORE_MISSING);
+    }
+
+    $default = local_ipacsi_get_forum_default_notifiable_users($context);
+    unset($default[$userid]);
+
+    $recipients = local_ipacsi_get_forum_notification_recipients($forum, $userid, $default);
+    unset($recipients[$userid]);
+
+    if (empty($recipients)) {
+        return;
+    }
+
+    $student = $DB->get_record('user', ['id' => $userid], '*', IGNORE_MISSING);
+    if (!$student) {
+        return;
+    }
+
+    local_ipacsi_load_language_strings();
+
+    $course = $DB->get_record('course', ['id' => (int)$forum->course], 'id, fullname, shortname', IGNORE_MISSING);
+    $coursename = $course ? format_string($course->fullname, true, ['context' => context_course::instance($course->id)]) : '';
+    $forumname = format_string($forum->name, true, ['context' => $context]);
+    $subjectquestion = format_string($discussion->name, true, ['context' => $context]);
+    $discussurl = (new moodle_url('/mod/forum/discuss.php', ['d' => $discussion->id]))->out(false);
+    $subject = get_string('forum_qa_email_subject', 'local_ipacsi', $forumname);
+
+    $templatecontext = [
+        'sitefullname' => format_string($SITE->fullname ?? 'Moodle', true),
+        'coursename' => $coursename,
+        'forumname' => $forumname,
+        'studentname' => fullname($student),
+        'questionsubject' => $subjectquestion,
+        'questionmessage' => $post ? format_text($post->message, $post->messageformat, ['context' => $context]) : '',
+        'discussionurl' => $discussurl,
+    ];
+
+    try {
+        $messagehtml = $OUTPUT->render_from_template('local_ipacsi/email_forum_question', $templatecontext);
+        $messagetext = html_to_text($messagehtml);
+    } catch (\Throwable $e) {
+        $messagetext = get_string('forum_qa_email_body_text', 'local_ipacsi', (object)[
+            'studentname' => fullname($student),
+            'forumname' => $forumname,
+            'coursename' => $coursename,
+            'questionsubject' => $subjectquestion,
+            'discussionurl' => $discussurl,
+        ]);
+        $messagehtml = nl2br(s($messagetext));
+    }
+
+    $from = core_user::get_noreply_user();
+    foreach ($recipients as $recipient) {
+        if (empty($recipient->email)) {
+            continue;
+        }
+        email_to_user($recipient, $from, $subject, $messagetext, $messagehtml);
+    }
+}
+
+/**
+ * Notify the student when a teacher replies to their question in an IPACSI Q&A forum.
+ *
+ * @param \mod_forum\event\post_created $event
+ */
+function local_ipacsi_notify_forum_answer(\mod_forum\event\post_created $event): void {
+    global $CFG, $DB, $OUTPUT, $SITE;
+
+    require_once($CFG->libdir . '/moodlelib.php');
+
+    $forumid = (int)($event->other['forumid'] ?? 0);
+    $discussionid = (int)($event->other['discussionid'] ?? 0);
+    if (!$forumid || !$discussionid) {
+        return;
+    }
+
+    $rule = $DB->get_record('local_ipacsi_forum_rules', ['forumid' => $forumid]);
+    if (!$rule) {
+        return;
+    }
+
+    $enable = get_config('local_ipacsi', 'enable_notifications');
+    if ($enable !== false && !(bool)$enable) {
+        return;
+    }
+
+    $context = $event->get_context();
+    if (!$context instanceof context_module) {
+        return;
+    }
+
+    $post = $DB->get_record('forum_posts', ['id' => (int)$event->objectid], '*', IGNORE_MISSING);
+    if (!$post) {
+        return;
+    }
+
+    // First post of a discussion is the question itself — skip.
+    if (empty($post->parent)) {
+        return;
+    }
+
+    $teacherid = (int)$event->userid;
+    $coursecontext = $context->get_course_context();
+
+    // Only teacher replies trigger student notification.
+    if (!has_capability('mod/assign:grade', $coursecontext, $teacherid)) {
+        return;
+    }
+
+    $discussion = $DB->get_record('forum_discussions', ['id' => $discussionid], '*', IGNORE_MISSING);
+    if (!$discussion) {
+        return;
+    }
+
+    $studentid = (int)$discussion->userid;
+    if (!$studentid || $studentid === $teacherid) {
+        return;
+    }
+
+    // Do not e-mail teachers who started a discussion.
+    if (has_capability('mod/assign:grade', $coursecontext, $studentid)) {
+        return;
+    }
+
+    $student = local_ipacsi_get_active_users_by_ids([$studentid]);
+    $student = $student[$studentid] ?? null;
+    if (!$student || empty($student->email)) {
+        return;
+    }
+
+    $forum = $DB->get_record('forum', ['id' => $forumid], '*', IGNORE_MISSING);
+    if (!$forum) {
+        return;
+    }
+
+    $teacher = $DB->get_record('user', ['id' => $teacherid], '*', IGNORE_MISSING);
+    if (!$teacher) {
+        return;
+    }
+
+    local_ipacsi_load_language_strings();
+
+    $course = $DB->get_record('course', ['id' => (int)$forum->course], 'id, fullname, shortname', IGNORE_MISSING);
+    $coursename = $course ? format_string($course->fullname, true, ['context' => context_course::instance($course->id)]) : '';
+    $forumname = format_string($forum->name, true, ['context' => $context]);
+    $questionsubject = format_string($discussion->name, true, ['context' => $context]);
+    $discussurl = (new moodle_url('/mod/forum/discuss.php', ['d' => $discussion->id]))->out(false)
+        . '#p' . (int)$post->id;
+    $subject = get_string('forum_qa_answer_email_subject', 'local_ipacsi', $forumname);
+
+    $templatecontext = [
+        'sitefullname' => format_string($SITE->fullname ?? 'Moodle', true),
+        'coursename' => $coursename,
+        'forumname' => $forumname,
+        'studentname' => fullname($student),
+        'teachername' => fullname($teacher),
+        'questionsubject' => $questionsubject,
+        'answermessage' => format_text($post->message, $post->messageformat, ['context' => $context]),
+        'discussionurl' => $discussurl,
+    ];
+
+    try {
+        $messagehtml = $OUTPUT->render_from_template('local_ipacsi/email_forum_answer', $templatecontext);
+        $messagetext = html_to_text($messagehtml);
+    } catch (\Throwable $e) {
+        $messagetext = get_string('forum_qa_answer_email_body_text', 'local_ipacsi', (object)[
+            'teachername' => fullname($teacher),
+            'forumname' => $forumname,
+            'coursename' => $coursename,
+            'questionsubject' => $questionsubject,
+            'discussionurl' => $discussurl,
+        ]);
+        $messagehtml = nl2br(s($messagetext));
+    }
+
+    email_to_user($student, core_user::get_noreply_user(), $subject, $messagetext, $messagehtml);
 }

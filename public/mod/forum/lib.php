@@ -139,6 +139,13 @@ function forum_add_instance($forum, $mform = null) {
     $completiontimeexpected = !empty($forum->completionexpected) ? $forum->completionexpected : null;
     \core_completion\api::update_completion_date_event($forum->coursemodule, 'forum', $forum->id, $completiontimeexpected);
 
+    if (file_exists($CFG->dirroot . '/local/ipacsi/lib.php')) {
+        require_once($CFG->dirroot . '/local/ipacsi/lib.php');
+        if (function_exists('local_ipacsi_save_forum_rule_from_form')) {
+            local_ipacsi_save_forum_rule_from_form($forum, $forum->id);
+        }
+    }
+
     return $forum->id;
 }
 
@@ -282,6 +289,13 @@ function forum_update_instance($forum, $mform) {
     $completiontimeexpected = !empty($forum->completionexpected) ? $forum->completionexpected : null;
     \core_completion\api::update_completion_date_event($forum->coursemodule, 'forum', $forum->id, $completiontimeexpected);
 
+    if (file_exists($CFG->dirroot . '/local/ipacsi/lib.php')) {
+        require_once($CFG->dirroot . '/local/ipacsi/lib.php');
+        if (function_exists('local_ipacsi_save_forum_rule_from_form')) {
+            local_ipacsi_save_forum_rule_from_form($forum, $forum->id);
+        }
+    }
+
     return true;
 }
 
@@ -296,7 +310,7 @@ function forum_update_instance($forum, $mform) {
  * @return bool success
  */
 function forum_delete_instance($id) {
-    global $DB;
+    global $CFG, $DB;
 
     if (!$forum = $DB->get_record('forum', array('id'=>$id))) {
         return false;
@@ -309,6 +323,13 @@ function forum_delete_instance($id) {
     }
 
     $context = context_module::instance($cm->id);
+
+    if (file_exists($CFG->dirroot . '/local/ipacsi/lib.php')) {
+        require_once($CFG->dirroot . '/local/ipacsi/lib.php');
+        if (function_exists('local_ipacsi_delete_forum_rule')) {
+            local_ipacsi_delete_forum_rule((int)$forum->id);
+        }
+    }
 
     // now get rid of all files
     $fs = get_file_storage();

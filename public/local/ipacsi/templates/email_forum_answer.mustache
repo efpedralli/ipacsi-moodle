@@ -1,0 +1,43 @@
+{{!
+    @template local_ipacsi/email_forum_answer
+
+    E-mail sent to the student when a teacher replies in an IPACSI Q&A forum.
+}}
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>{{#str}}forum_qa_answer_email_subject, local_ipacsi, {{forumname}}{{/str}}</title>
+</head>
+<body style="font-family: sans-serif; color: #333;">
+    <p><strong>{{sitefullname}}</strong></p>
+    <p>{{#str}}forum_qa_answer_email_greeting, local_ipacsi, {{studentname}}{{/str}}</p>
+    <p>{{#str}}forum_qa_answer_email_intro, local_ipacsi{{/str}}</p>
+    <table style="border-collapse: collapse; width: 100%; max-width: 600px;">
+        <tr>
+            <th style="text-align: left; padding: 0.5em; border: 1px solid #ccc;">{{#str}}forum_qa_email_label_course, local_ipacsi{{/str}}</th>
+            <td style="padding: 0.5em; border: 1px solid #ccc;">{{coursename}}</td>
+        </tr>
+        <tr>
+            <th style="text-align: left; padding: 0.5em; border: 1px solid #ccc;">{{#str}}forum_qa_email_label_forum, local_ipacsi{{/str}}</th>
+            <td style="padding: 0.5em; border: 1px solid #ccc;">{{forumname}}</td>
+        </tr>
+        <tr>
+            <th style="text-align: left; padding: 0.5em; border: 1px solid #ccc;">{{#str}}forum_qa_answer_email_label_teacher, local_ipacsi{{/str}}</th>
+            <td style="padding: 0.5em; border: 1px solid #ccc;">{{teachername}}</td>
+        </tr>
+        <tr>
+            <th style="text-align: left; padding: 0.5em; border: 1px solid #ccc;">{{#str}}forum_qa_email_label_subject, local_ipacsi{{/str}}</th>
+            <td style="padding: 0.5em; border: 1px solid #ccc;">{{questionsubject}}</td>
+        </tr>
+        <tr>
+            <th style="text-align: left; padding: 0.5em; border: 1px solid #ccc; vertical-align: top;">{{#str}}forum_qa_answer_email_label_answer, local_ipacsi{{/str}}</th>
+            <td style="padding: 0.5em; border: 1px solid #ccc;">{{{answermessage}}}</td>
+        </tr>
+    </table>
+    <p>{{#str}}forum_qa_answer_email_review_link, local_ipacsi{{/str}}</p>
+    <p><a href="{{discussionurl}}">{{discussionurl}}</a></p>
+    <hr>
+    <p style="font-size: 0.9em; color: #666;">{{#str}}email_footer_automatic, local_ipacsi{{/str}}</p>
+</body>
+</html>

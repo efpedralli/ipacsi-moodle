@@ -227,3 +227,39 @@ $string['email_approved_forgotpassword'] = 'If you forgot your password, use:';
 $string['email_rejected_intro'] = 'Your application for:';
 $string['email_rejected_body'] = 'was reviewed. It could not be approved at this time.';
 $string['email_rejected_contact'] = 'If you have questions, contact the IPACSI office.';
+
+// Forum Q&A.
+$string['forum_qa_header'] = 'IPACSI questions';
+$string['forum_qa_enabled'] = 'Enable IPACSI Q&A forum';
+$string['forum_qa_enabled_help'] = 'When enabled, students can post questions (new discussions) but cannot reply. Only teachers can reply. Creating a question e-mails the configured teachers; a teacher reply e-mails the student.';
+$string['forum_qa_recipientmode'] = 'Who receives e-mail?';
+$string['forum_qa_mode_all_teachers'] = 'All teachers';
+$string['forum_qa_mode_creator'] = 'Forum creator';
+$string['forum_qa_mode_orientation'] = 'Student advisor teacher';
+$string['forum_qa_mode_manual'] = 'Selected teachers';
+$string['forum_qa_manualteachers'] = 'Selected teachers';
+$string['forum_qa_manualteachers_noselection'] = 'Type to search teachers';
+$string['forum_qa_email_subject'] = 'New question in forum {$a}';
+$string['forum_qa_email_intro'] = 'A new question was posted and needs your attention.';
+$string['forum_qa_email_label_course'] = 'Course';
+$string['forum_qa_email_label_forum'] = 'Forum';
+$string['forum_qa_email_label_student'] = 'Student';
+$string['forum_qa_email_label_subject'] = 'Subject';
+$string['forum_qa_email_label_message'] = 'Question';
+$string['forum_qa_email_review_link'] = 'Open question:';
+$string['forum_qa_email_body_text'] = 'New question from {$a->studentname} in forum "{$a->forumname}" ({$a->coursename}).
+
+Subject: {$a->questionsubject}
+
+Open: {$a->discussionurl}';
+$string['forum_qa_answer_email_subject'] = 'Reply to your question in forum {$a}';
+$string['forum_qa_answer_email_greeting'] = 'Hello, {$a}.';
+$string['forum_qa_answer_email_intro'] = 'A teacher replied to your question.';
+$string['forum_qa_answer_email_label_teacher'] = 'Teacher';
+$string['forum_qa_answer_email_label_answer'] = 'Reply';
+$string['forum_qa_answer_email_review_link'] = 'Open reply:';
+$string['forum_qa_answer_email_body_text'] = '{$a->teachername} replied to your question in forum "{$a->forumname}" ({$a->coursename}).
+
+Subject: {$a->questionsubject}
+
+Open: {$a->discussionurl}';

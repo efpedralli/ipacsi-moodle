@@ -227,3 +227,40 @@ $string['email_approved_forgotpassword'] = 'Caso tenha esquecido sua senha utili
 $string['email_rejected_intro'] = 'Sua inscrição para:';
 $string['email_rejected_body'] = 'foi analisada. No momento ela não pôde ser aprovada.';
 $string['email_rejected_contact'] = 'Caso tenha dúvidas entre em contato com a secretaria do IPACSI.';
+
+// Forum Q&A.
+$string['forum_qa_header'] = 'Perguntas IPACSI';
+$string['forum_qa_enabled'] = 'Ativar fórum de perguntas IPACSI';
+$string['forum_qa_enabled_help'] = 'Quando ativado, os alunos podem criar perguntas (novas discussões), mas não podem responder. Apenas professores podem responder. Ao criar uma pergunta, um e-mail é enviado aos professores configurados; ao responder, o aluno recebe e-mail com a resposta.';
+$string['forum_qa_recipientmode'] = 'Quem recebe e-mail?';
+$string['forum_qa_mode_all_teachers'] = 'Todos os professores';
+$string['forum_qa_mode_creator'] = 'Quem criou o fórum';
+$string['forum_qa_mode_orientation'] = 'Professor orientador do aluno';
+$string['forum_qa_mode_manual'] = 'Professores selecionados';
+$string['forum_qa_manualteachers'] = 'Professores selecionados';
+$string['forum_qa_manualteachers_noselection'] = 'Digite para buscar professores';
+$string['forum_qa_email_subject'] = 'Nova pergunta no fórum {$a}';
+$string['forum_qa_email_intro'] = 'Uma nova pergunta foi publicada e requer sua atenção.';
+$string['forum_qa_email_label_course'] = 'Curso';
+$string['forum_qa_email_label_forum'] = 'Fórum';
+$string['forum_qa_email_label_student'] = 'Aluno';
+$string['forum_qa_email_label_subject'] = 'Assunto';
+$string['forum_qa_email_label_message'] = 'Pergunta';
+$string['forum_qa_email_review_link'] = 'Abrir pergunta:';
+$string['forum_qa_email_body_text'] = 'Nova pergunta de {$a->studentname} no fórum "{$a->forumname}" ({$a->coursename}).
+
+Assunto: {$a->questionsubject}
+
+Abrir: {$a->discussionurl}';
+
+$string['forum_qa_answer_email_subject'] = 'Resposta à sua pergunta no fórum {$a}';
+$string['forum_qa_answer_email_greeting'] = 'Olá, {$a}.';
+$string['forum_qa_answer_email_intro'] = 'Um professor respondeu à sua pergunta.';
+$string['forum_qa_answer_email_label_teacher'] = 'Professor';
+$string['forum_qa_answer_email_label_answer'] = 'Resposta';
+$string['forum_qa_answer_email_review_link'] = 'Abrir resposta:';
+$string['forum_qa_answer_email_body_text'] = '{$a->teachername} respondeu à sua pergunta no fórum "{$a->forumname}" ({$a->coursename}).
+
+Assunto: {$a->questionsubject}
+
+Abrir: {$a->discussionurl}';

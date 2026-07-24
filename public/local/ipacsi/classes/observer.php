@@ -56,4 +56,28 @@ class observer {
 
         local_ipacsi_replicate_team_grade($assign, $sourcegrade, (int)$event->relateduserid);
     }
+
+    /**
+     * Notify designated teachers when a student asks a question in an IPACSI Q&A forum.
+     *
+     * @param \mod_forum\event\discussion_created $event
+     */
+    public static function forum_discussion_created(\mod_forum\event\discussion_created $event): void {
+        global $CFG;
+
+        require_once($CFG->dirroot . '/local/ipacsi/lib.php');
+        local_ipacsi_notify_forum_question($event);
+    }
+
+    /**
+     * Notify the student when a teacher replies in an IPACSI Q&A forum.
+     *
+     * @param \mod_forum\event\post_created $event
+     */
+    public static function forum_post_created(\mod_forum\event\post_created $event): void {
+        global $CFG;
+
+        require_once($CFG->dirroot . '/local/ipacsi/lib.php');
+        local_ipacsi_notify_forum_answer($event);
+    }
 }
