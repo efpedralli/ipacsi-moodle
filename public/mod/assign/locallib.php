@@ -5537,7 +5537,45 @@ class assign {
                                                           $instance->preventsubmissionnotingroup,
                                                           $usergroups,
                                                           $instance->timelimit);
+        // Grade may exist only in the gradebook (e.g. overridden / team sync) while
+        // assign_grades still has -1. Align overdue suppression with Feedback visibility.
+        $submissionstatus->hasgradebookgrade = $this->has_visible_gradebook_grade($user->id);
         return $submissionstatus;
+    }
+
+    /**
+     * Whether the gradebook has a visible numeric grade for this user on this assignment.
+     *
+     * @param int $userid
+     * @return bool
+     */
+    protected function has_visible_gradebook_grade(int $userid): bool {
+        global $CFG;
+        require_once($CFG->libdir . '/gradelib.php');
+
+        if ($this->get_instance()->grade == GRADE_TYPE_NONE) {
+            return false;
+        }
+
+        $gradinginfo = grade_get_grades(
+            $this->get_course()->id,
+            'mod',
+            'assign',
+            $this->get_instance()->id,
+            $userid
+        );
+        if (empty($gradinginfo->items[0]->grades[$userid])) {
+            return false;
+        }
+
+        $gradebookgrade = $gradinginfo->items[0]->grades[$userid];
+        if (is_null($gradebookgrade->grade)) {
+            return false;
+        }
+
+        // Match feedback visibility: hidden gradebook grades are not shown to students.
+        $cangrade = has_capability('mod/assign:grade', $this->get_context());
+        return $cangrade || empty($gradebookgrade->hidden);
     }
 
 

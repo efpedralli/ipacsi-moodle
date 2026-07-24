@@ -587,15 +587,18 @@ class renderer extends \plugin_renderer_base {
         if ($status->duedate > 0 || !empty($submission->timestarted)) {
             [$remaining, $classname] = $this->get_time_remaining($status);
 
-            // If the assignment is not submitted, and there is a submission in progress,
-            // Add a heading for the time limit.
-            if (!empty($submission) &&
-                $submission->status != ASSIGN_SUBMISSION_STATUS_SUBMITTED &&
-                !empty($submission->timestarted)
-            ) {
-                $o .= $this->output->container(get_string('timeremaining', 'assign'));
+            // Suppress when graded with no submitted attempt (empty remaining).
+            if ($remaining !== '' || $classname !== '') {
+                // If the assignment is not submitted, and there is a submission in progress,
+                // Add a heading for the time limit.
+                if (!empty($submission) &&
+                    $submission->status != ASSIGN_SUBMISSION_STATUS_SUBMITTED &&
+                    !empty($submission->timestarted)
+                ) {
+                    $o .= $this->output->container(get_string('timeremaining', 'assign'));
+                }
+                $o .= $this->output->container($remaining, $classname);
             }
-            $o .= $this->output->container($remaining, $classname);
         }
 
         // Show graders whether this submission is editable by students.
@@ -809,9 +812,12 @@ class renderer extends \plugin_renderer_base {
         // Time remaining.
         // Only add the row if there is a due date, or a countdown.
         if ($status->duedate > 0 || !empty($submission->timestarted)) {
-            $cell1content = get_string('timeremaining', 'assign');
             [$cell2content, $cell2attributes] = $this->get_time_remaining($status);
-            $this->add_table_row_tuple($t, $cell1content, $cell2content, [], ['class' => $cell2attributes]);
+            // Suppress when graded with no submitted attempt (empty remaining).
+            if ($cell2content !== '' || $cell2attributes !== '') {
+                $cell1content = get_string('timeremaining', 'assign');
+                $this->add_table_row_tuple($t, $cell1content, $cell2content, [], ['class' => $cell2attributes]);
+            }
         }
 
         // Add time limit info if there is one.
@@ -1308,7 +1314,9 @@ class renderer extends \plugin_renderer_base {
      *
      * @param \mod_assign\output\assign_submission_status $status
      * @return array The first element is the time remaining as a human readable
-     *               string and the second is a CSS class.
+     *               string and the second is a CSS class. Both empty when the
+     *               time remaining row should be suppressed (e.g. graded with
+     *               no submitted attempt).
      */
     protected function get_time_remaining(\mod_assign\output\assign_submission_status $status): array {
         $time = \core\di::get(\core\clock::class)->time();
@@ -1336,6 +1344,16 @@ class renderer extends \plugin_renderer_base {
                 ),
                 $ontime ? 'earlysubmission' : 'latesubmission'
             ];
+        }
+
+        // Already graded (or released via marking workflow) with no submitted attempt:
+        // do not show overdue pending. Matches grading table / overdue notifications.
+        // Also suppress when Feedback shows a gradebook grade even if assign_grades is -1.
+        $isgraded = $status->gradingstatus === ASSIGN_GRADING_STATUS_GRADED
+            || $status->gradingstatus === ASSIGN_MARKING_WORKFLOW_STATE_RELEASED
+            || !empty($status->hasgradebookgrade);
+        if ($isgraded) {
+            return ['', ''];
         }
 
         // There is no submission, due date has passed, show assignment is overdue.

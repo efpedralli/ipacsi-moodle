@@ -56,6 +56,8 @@ class assign_submission_status implements \renderable {
     public $locked = false;
     /** @var bool graded */
     public $graded = false;
+    /** @var bool True when gradebook has a visible numeric grade for this user. */
+    public $hasgradebookgrade = false;
     /** @var int duedate */
     public $duedate = 0;
     /** @var int cutoffdate */

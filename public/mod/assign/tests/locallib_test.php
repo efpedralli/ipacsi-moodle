@@ -2498,6 +2498,140 @@ You can see it appended to your <a href="' . $assignurl .
         $this->assertStringNotContainsString(get_string('submitassignment', 'assign'), $output);
     }
 
+    /**
+     * Graded students without a submitted attempt should not see overdue time remaining.
+     *
+     * Covers IPACSI-style group grading where teammates receive a replicated grade
+     * without a personal/team submitted record.
+     *
+     * @covers \mod_assign\output\renderer::get_time_remaining
+     * @covers \mod_assign\output\renderer::render_assign_submission_status
+     */
+    public function test_student_summary_hides_overdue_when_graded_without_submission(): void {
+        global $PAGE;
+
+        $this->resetAfterTest();
+
+        $course = $this->getDataGenerator()->create_course();
+        $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+
+        $this->setUser($teacher);
+        $time = time();
+        $assign = $this->create_instance($course, [
+            'assignsubmission_onlinetext_enabled' => 1,
+            'duedate' => $time - (2 * DAYSECS),
+        ]);
+        $PAGE->set_url(new \moodle_url('/mod/assign/view.php', ['id' => $assign->get_course_module()->id]));
+
+        // Without a grade, overdue pending is shown.
+        $this->setUser($student);
+        $output = $assign->view_student_summary($student, true);
+        $this->assertStringContainsString(get_string('timeremaining', 'assign'), $output);
+        $difftime = time() - $time;
+        $this->assertStringContainsString(get_string('overdue', 'assign', format_time((2 * DAYSECS) + $difftime)), $output);
+
+        // Apply a grade with no submission (replicated team grade scenario).
+        $this->setUser($teacher);
+        $data = new \stdClass();
+        $data->grade = '75.0';
+        $assign->testable_apply_grade_to_user($data, $student->id, 0);
+
+        $this->setUser($student);
+        $output = $assign->view_student_summary($student, true);
+        $this->assertStringNotContainsString(get_string('timeremaining', 'assign'), $output);
+        $difftime = time() - $time;
+        $this->assertStringNotContainsString(get_string('overdue', 'assign', format_time((2 * DAYSECS) + $difftime)), $output);
+        $this->assertStringContainsString(get_string('graded', 'assign'), $output);
+    }
+
+    /**
+     * Gradebook-only grades (assign_grades still -1) should also hide overdue.
+     *
+     * @covers \mod_assign\output\renderer::get_time_remaining
+     * @covers \assign::get_assign_submission_status_renderable
+     */
+    public function test_student_summary_hides_overdue_when_gradebook_has_grade(): void {
+        global $CFG, $PAGE;
+        require_once($CFG->libdir . '/gradelib.php');
+
+        $this->resetAfterTest();
+
+        $course = $this->getDataGenerator()->create_course();
+        $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+
+        $this->setUser($teacher);
+        $time = time();
+        $assign = $this->create_instance($course, [
+            'assignsubmission_onlinetext_enabled' => 1,
+            'duedate' => $time - (2 * DAYSECS),
+        ]);
+        $PAGE->set_url(new \moodle_url('/mod/assign/view.php', ['id' => $assign->get_course_module()->id]));
+
+        // Simulate gradebook override while assign_grades remains ungraded (-1).
+        $membergrade = $assign->get_user_grade($student->id, true);
+        $membergrade->grade = -1;
+        $assign->update_grade($membergrade);
+
+        $gradeupdate = [
+            'userid' => $student->id,
+            'rawgrade' => 9.5,
+        ];
+        grade_update(
+            'mod/assign',
+            $course->id,
+            'mod',
+            'assign',
+            $assign->get_instance()->id,
+            0,
+            $gradeupdate
+        );
+
+        $this->assertEquals(ASSIGN_GRADING_STATUS_NOT_GRADED, $assign->get_grading_status($student->id));
+
+        $this->setUser($student);
+        $output = $assign->view_student_summary($student, true);
+        $this->assertStringNotContainsString(get_string('timeremaining', 'assign'), $output);
+        $difftime = time() - $time;
+        $this->assertStringNotContainsString(get_string('overdue', 'assign', format_time((2 * DAYSECS) + $difftime)), $output);
+    }
+
+    /**
+     * Late submitted attempts still show submittedlate after grading.
+     *
+     * @covers \mod_assign\output\renderer::get_time_remaining
+     * @covers \mod_assign\output\renderer::render_assign_submission_status
+     */
+    public function test_student_summary_shows_submittedlate_when_graded_with_submission(): void {
+        global $PAGE;
+
+        $this->resetAfterTest();
+
+        $course = $this->getDataGenerator()->create_course();
+        $teacher = $this->getDataGenerator()->create_and_enrol($course, 'editingteacher');
+        $student = $this->getDataGenerator()->create_and_enrol($course, 'student');
+
+        $this->setUser($teacher);
+        $time = time();
+        $assign = $this->create_instance($course, [
+            'assignsubmission_onlinetext_enabled' => 1,
+            'duedate' => $time - (2 * DAYSECS),
+        ]);
+        $PAGE->set_url(new \moodle_url('/mod/assign/view.php', ['id' => $assign->get_course_module()->id]));
+
+        $this->add_submission($student, $assign);
+        $this->submit_for_grading($student, $assign);
+        $this->mark_submission($teacher, $assign, $student, 80.0);
+
+        $this->setUser($student);
+        $output = $assign->view_student_summary($student, true);
+        $this->assertStringContainsString(get_string('timeremaining', 'assign'), $output);
+        $difftime = time() - $time;
+        $this->assertStringContainsString(get_string('submittedlate', 'assign', format_time((2 * DAYSECS) + $difftime)), $output);
+        $this->assertStringNotContainsString(get_string('overdue', 'assign', format_time((2 * DAYSECS) + $difftime)), $output);
+    }
+
     public function test_submissions_open(): void {
         global $DB;
 
