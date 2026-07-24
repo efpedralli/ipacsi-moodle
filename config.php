@@ -23,8 +23,8 @@ $CFG->dataroot  = 'C:\\wamp64\\www\\ipacsi\\moodledata';
 $CFG->admin     = 'admin';
 
 $CFG->directorypermissions = 02777;
-$CFG->debug = E_ALL | E_STRICT;
-$CFG->debugdisplay = 1;
+$CFG->debug = 0;
+$CFG->debugdisplay = 0;
 $CFG->themedesignermode = false;
 $CFG->cachejs = true;
 $CFG->langstringcache = true;
