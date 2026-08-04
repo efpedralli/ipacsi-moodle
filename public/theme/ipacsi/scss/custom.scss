@@ -215,3 +215,22 @@ a{
 .moremenu .nav-link.active {
     border-bottom-color: $ipacsi-btn-color !important;
 }
+
+// Activity chooser tiles: white title on teal .btn background.
+.modchoosercontent .optionscontainer .option {
+    .optioninfo,
+    .optionname {
+        color: #fff !important;
+    }
+}
+
+// Edit mode label on navbar: white when active (overrides .text-primary).
+.navbar .editmode-switch-form .form-check-label,
+.navbar .editmode-switch-form .text-primary {
+    color: #fff !important;
+}
+
+// Section go-to arrow: white icon on teal button.
+.course-section .section_goto .icon {
+    color: #fff !important;
+}
