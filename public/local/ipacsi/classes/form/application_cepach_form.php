@@ -93,10 +93,16 @@ class application_cepach_form extends \moodleform {
         $mform->setType('course_modality', PARAM_ALPHANUMEXT);
         $mform->addRule('course_modality', get_string('required'), 'required', null, 'client');
 
-        // Payment.
+        // Payment (selectgroups = optgroup headers are not selectable).
         $mform->addElement('header', 'payment', get_string('application_section_payment', 'local_ipacsi'));
-        $payments = ['' => get_string('choosedots')] + data_helper::cepach_payment_options();
-        $mform->addElement('select', 'payment_option', get_string('application_payment_option', 'local_ipacsi'), $payments);
+        $mform->addElement(
+            'selectgroups',
+            'payment_option',
+            get_string('application_payment_option', 'local_ipacsi'),
+            data_helper::cepach_payment_options(),
+            null,
+            true
+        );
         $mform->setType('payment_option', PARAM_ALPHANUMEXT);
         $mform->addRule('payment_option', get_string('required'), 'required', null, 'client');
 

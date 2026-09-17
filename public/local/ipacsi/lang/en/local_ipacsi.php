@@ -152,6 +152,17 @@ $string['application_course_modality'] = 'Modality';
 $string['application_modality_hybrid'] = 'Hybrid (in-person in Curitiba/PR and online)';
 $string['application_modality_online'] = '100% online (EaD)';
 $string['application_payment_option'] = 'Payment method';
+$string['application_payment_group_caudem'] = 'CAUDEM: Self-knowledge and Mental Development Course';
+$string['application_payment_caudem_cash_5'] = 'Registration R$ 499 + cash payment with 5% discount (R$ 6,729.00)';
+$string['application_payment_caudem_9x787'] = 'Registration R$ 499 + 9 monthly installments of R$ 787.00 (Total R$ 7,083.00)';
+$string['application_payment_caudem_12x640'] = 'Registration R$ 499 + 12 monthly installments of R$ 640.00 (Total R$ 7,680.00)';
+$string['application_payment_caudem_15x540'] = 'Registration R$ 499 + 15 monthly installments of R$ 540.00 (Total R$ 8,100.00)';
+$string['application_payment_group_esp'] = 'Specialization Course in Clinical Parapsychology and Hypnotherapy';
+$string['application_payment_esp_cash_5'] = 'Registration R$ 499 + cash payment with 5% discount (R$ 15,700.00)';
+$string['application_payment_esp_21x787'] = 'Registration R$ 499 + 21 monthly installments of R$ 787.00 (Total R$ 16,527.00)';
+$string['application_payment_esp_27x640'] = 'Registration R$ 499 + 27 monthly installments of R$ 640.00 (Total R$ 17,280.00)';
+$string['application_payment_esp_33x540'] = 'Registration R$ 499 + 33 monthly installments of R$ 540.00 (Total R$ 17,820.00)';
+// Legacy labels (older applications).
 $string['application_payment_cash_5'] = 'Registration R$ 499 + cash payment with 5% discount (R$ 6,832.00)';
 $string['application_payment_9x799'] = 'Registration R$ 499 + 9 monthly installments of R$ 799 (Total: R$ 7,191)';
 $string['application_payment_12x640'] = 'Registration R$ 499 + 12 monthly installments of R$ 640 (Total R$ 7,680.00 - extended)';

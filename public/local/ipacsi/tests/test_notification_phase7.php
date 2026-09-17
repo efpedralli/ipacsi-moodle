@@ -283,7 +283,7 @@ try {
         'cep' => '80010-000',
         'professional_activity' => 'Psicólogo',
         'course_modality' => constants::MODALITY_HYBRID_CURITIBA,
-        'payment_option' => constants::PAYMENT_CASH_5,
+        'payment_option' => constants::PAYMENT_CAUDEM_CASH_5,
         'invoice_responsible' => constants::INVOICE_SELF,
         'financial_responsible_info' => '',
         'has_degree' => constants::DEGREE_DIPLOMA_AVAILABLE,

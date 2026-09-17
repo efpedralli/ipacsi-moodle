@@ -126,15 +126,45 @@ class data_helper {
     }
 
     /**
-     * @return array<string, string>
+     * Payment options grouped by course (optgroup labels are not selectable).
+     *
+     * @return array<string, array<string, string>>
      */
     public static function cepach_payment_options(): array {
         return [
-            constants::PAYMENT_CASH_5 => get_string('application_payment_cash_5', 'local_ipacsi'),
-            constants::PAYMENT_INSTALLMENTS_9X799 => get_string('application_payment_9x799', 'local_ipacsi'),
-            constants::PAYMENT_INSTALLMENTS_12X640 => get_string('application_payment_12x640', 'local_ipacsi'),
-            constants::PAYMENT_INSTALLMENTS_15X540 => get_string('application_payment_15x540', 'local_ipacsi'),
+            get_string('application_payment_group_caudem', 'local_ipacsi') => [
+                constants::PAYMENT_CAUDEM_CASH_5 => get_string('application_payment_caudem_cash_5', 'local_ipacsi'),
+                constants::PAYMENT_CAUDEM_9X787 => get_string('application_payment_caudem_9x787', 'local_ipacsi'),
+                constants::PAYMENT_CAUDEM_12X640 => get_string('application_payment_caudem_12x640', 'local_ipacsi'),
+                constants::PAYMENT_CAUDEM_15X540 => get_string('application_payment_caudem_15x540', 'local_ipacsi'),
+            ],
+            get_string('application_payment_group_esp', 'local_ipacsi') => [
+                constants::PAYMENT_ESP_CASH_5 => get_string('application_payment_esp_cash_5', 'local_ipacsi'),
+                constants::PAYMENT_ESP_21X787 => get_string('application_payment_esp_21x787', 'local_ipacsi'),
+                constants::PAYMENT_ESP_27X640 => get_string('application_payment_esp_27x640', 'local_ipacsi'),
+                constants::PAYMENT_ESP_33X540 => get_string('application_payment_esp_33x540', 'local_ipacsi'),
+            ],
         ];
+    }
+
+    /**
+     * Flat map of payment option keys to labels (includes legacy keys for display).
+     *
+     * @return array<string, string>
+     */
+    public static function cepach_payment_labels(): array {
+        $labels = [];
+        foreach (self::cepach_payment_options() as $options) {
+            foreach ($options as $key => $label) {
+                $labels[$key] = $label;
+            }
+        }
+        // Legacy values stored before course-grouped plans.
+        $labels[constants::PAYMENT_CASH_5] = get_string('application_payment_cash_5', 'local_ipacsi');
+        $labels[constants::PAYMENT_INSTALLMENTS_9X799] = get_string('application_payment_9x799', 'local_ipacsi');
+        $labels[constants::PAYMENT_INSTALLMENTS_12X640] = get_string('application_payment_12x640', 'local_ipacsi');
+        $labels[constants::PAYMENT_INSTALLMENTS_15X540] = get_string('application_payment_15x540', 'local_ipacsi');
+        return $labels;
     }
 
     /**
@@ -167,7 +197,7 @@ class data_helper {
         }
         $maps = [
             'course_modality' => self::cepach_course_modality_options(),
-            'payment_option' => self::cepach_payment_options(),
+            'payment_option' => self::cepach_payment_labels(),
             'invoice_responsible' => self::cepach_invoice_responsible_options(),
             'has_degree' => self::cepach_has_degree_options(),
         ];

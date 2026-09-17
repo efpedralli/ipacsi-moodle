@@ -111,7 +111,7 @@ function p5_valid_cepach_formdata(string $cpf, string $email, int $draftitemid):
         'cep' => '80010-000',
         'professional_activity' => 'Psicólogo',
         'course_modality' => constants::MODALITY_HYBRID_CURITIBA,
-        'payment_option' => constants::PAYMENT_CASH_5,
+        'payment_option' => constants::PAYMENT_CAUDEM_CASH_5,
         'invoice_responsible' => constants::INVOICE_SELF,
         'financial_responsible_info' => '',
         'has_degree' => constants::DEGREE_DIPLOMA_AVAILABLE,
@@ -239,7 +239,7 @@ try {
     p5_assert($application->status === constants::STATUS_PENDING, 'Application pending');
     p5_assert($application->formtype === constants::FORM_CEPACH_FULL, 'formtype cepach_full');
     p5_assert($application->course_modality === constants::MODALITY_HYBRID_CURITIBA, 'course_modality salva');
-    p5_assert($application->payment_option === constants::PAYMENT_CASH_5, 'payment_option salva');
+    p5_assert($application->payment_option === constants::PAYMENT_CAUDEM_CASH_5, 'payment_option salva');
     p5_assert($application->has_degree === constants::DEGREE_DIPLOMA_AVAILABLE, 'has_degree salvo como string');
     p5_assert((int) $application->userid === (int) $applicant->id, 'Submit usa usuário autenticado');
     $userrecord = $DB->get_record('user', ['id' => (int) $application->userid], '*', MUST_EXIST);

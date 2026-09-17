@@ -18,6 +18,19 @@ class constants {
     public const MODALITY_HYBRID_CURITIBA = 'hybrid_curitiba';
     public const MODALITY_ONLINE = 'online';
 
+    // CAUDEM — Curso de Autoconhecimento e Desenvolvimento Mental.
+    public const PAYMENT_CAUDEM_CASH_5 = 'caudem_cash_5';
+    public const PAYMENT_CAUDEM_9X787 = 'caudem_9x787';
+    public const PAYMENT_CAUDEM_12X640 = 'caudem_12x640';
+    public const PAYMENT_CAUDEM_15X540 = 'caudem_15x540';
+
+    // Especialização em Parapsicologia Clínica e Hipnoterapia.
+    public const PAYMENT_ESP_CASH_5 = 'esp_cash_5';
+    public const PAYMENT_ESP_21X787 = 'esp_21x787';
+    public const PAYMENT_ESP_27X640 = 'esp_27x640';
+    public const PAYMENT_ESP_33X540 = 'esp_33x540';
+
+    /** @deprecated Legacy keys kept for existing application records. */
     public const PAYMENT_CASH_5 = 'cash_5_discount';
     public const PAYMENT_INSTALLMENTS_9X799 = 'installments_9x799';
     public const PAYMENT_INSTALLMENTS_12X640 = 'installments_12x640';
@@ -67,10 +80,14 @@ class constants {
      */
     public static function payment_options(): array {
         return [
-            self::PAYMENT_CASH_5,
-            self::PAYMENT_INSTALLMENTS_9X799,
-            self::PAYMENT_INSTALLMENTS_12X640,
-            self::PAYMENT_INSTALLMENTS_15X540,
+            self::PAYMENT_CAUDEM_CASH_5,
+            self::PAYMENT_CAUDEM_9X787,
+            self::PAYMENT_CAUDEM_12X640,
+            self::PAYMENT_CAUDEM_15X540,
+            self::PAYMENT_ESP_CASH_5,
+            self::PAYMENT_ESP_21X787,
+            self::PAYMENT_ESP_27X640,
+            self::PAYMENT_ESP_33X540,
         ];
     }
 
