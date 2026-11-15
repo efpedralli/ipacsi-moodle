@@ -234,3 +234,16 @@ a{
 .course-section .section_goto .icon {
     color: #fff !important;
 }
+
+// Video.js sets .vjs-control { width: 4em } after the theme sheet, so this
+// selector has to be more specific or the extra buttons push fullscreen off.
+.video-js button.vjs-skip-backward-10.vjs-control,
+.video-js button.vjs-skip-forward-10.vjs-control {
+    width: 3em;
+}
+
+@media (max-width: 360px) {
+    .video-js .vjs-remaining-time.vjs-time-control {
+        display: none;
+    }
+}

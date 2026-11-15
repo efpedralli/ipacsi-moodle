@@ -28,13 +28,15 @@ use moodle_url;
  */
 class hook_callbacks {
     /**
-     * Loads the progress tracker script for logged users.
+     * Loads skip buttons for every visitor and the progress tracker for logged users.
      *
      * @param before_standard_top_of_body_html_generation $hook
      * @return void
      */
     public static function before_standard_top_of_body_html_generation(before_standard_top_of_body_html_generation $hook): void {
         global $PAGE;
+
+        $PAGE->requires->js(new moodle_url('/local/videoprogress/skipbuttons.js'));
 
         if (!isloggedin() || isguestuser()) {
             return;
